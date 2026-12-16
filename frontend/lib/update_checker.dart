@@ -36,7 +36,9 @@ class UpdateChecker {
 
   /// Check for updates and show dialog if a newer version is available.
   /// Call this from the login screen or main app init.
-  static Future<void> checkForUpdate(BuildContext context) async {
+  /// [manual] = started from the "Check for updates" button: also tell the
+  /// user when the app is up to date or the server cannot be reached.
+  static Future<void> checkForUpdate(BuildContext context, {bool manual = false}) async {
     try {
       // Get current app version
       final packageInfo = await PackageInfo.fromPlatform();
@@ -48,7 +50,10 @@ class UpdateChecker {
           .get(Uri.parse('$_baseUrl/app/latest-version'))
           .timeout(const Duration(seconds: 5));
 
-      if (response.statusCode != 200) return;
+      if (response.statusCode != 200) {
+        if (manual) _showError(context, 'Update check failed: server returned ${response.statusCode}');
+        return;
+      }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final serverVersion = data['version_name']?.toString() ?? '';
@@ -61,7 +66,14 @@ class UpdateChecker {
       final hasNewerVersion = _isNewer(serverVersion, currentVersion) ||
           (serverVersion == currentVersion && serverBuild > currentBuild);
 
-      if (!hasNewerVersion) return;
+      if (!hasNewerVersion) {
+        if (manual && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('✅ You have the latest version (v$currentVersion, build $currentBuild)'),
+          ));
+        }
+        return;
+      }
       if (!context.mounted) return;
 
       showDialog(
@@ -114,6 +126,7 @@ class UpdateChecker {
       );
     } catch (e) {
       AppLog.w('Update check failed (non-critical): $e');
+      if (manual) _showError(context, 'Update check failed: $e');
     }
   }
 

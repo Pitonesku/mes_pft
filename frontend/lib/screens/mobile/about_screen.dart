@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../models.dart';
+import '../../update_checker.dart';
 
 class AboutScreen extends StatefulWidget {
   final User? currentUser;
@@ -47,10 +49,10 @@ class _AboutScreenState extends State<AboutScreen> {
                   Center(
                     child: Column(
                       children: [
-                        const Icon(
-                          Icons.factory,
-                          size: 80,
-                          color: Colors.deepPurple,
+                        Image.asset(
+                          'assets/branding/app_icon.png',
+                          width: 96,
+                          height: 96,
                         ),
                         const SizedBox(height: 16),
                         const Text(
@@ -69,6 +71,12 @@ class _AboutScreenState extends State<AboutScreen> {
                             color: Colors.grey,
                             fontWeight: FontWeight.w500,
                           ),
+                        ),
+                        if (!kIsWeb) const SizedBox(height: 12),
+                        if (!kIsWeb) OutlinedButton.icon(
+                          icon: const Icon(Icons.system_update),
+                          label: const Text('Check for updates'),
+                          onPressed: () => UpdateChecker.checkForUpdate(context, manual: true),
                         ),
                       ],
                     ),
@@ -91,7 +99,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   _buildFeatureItem('📋', 'Material Tracking', 'Track acetate, paper, glues, and other materials per shift'),
                   _buildFeatureItem('📄', 'PDF Reports', 'Auto-generate professional PDF reports with all details'),
                   _buildFeatureItem('🔔', 'Telegram Notifications', 'Receive shift report summaries via Telegram'),
-                  _buildFeatureItem('🔄', 'Auto-Update', 'App checks for updates on startup and installs them automatically'),
+                  _buildFeatureItem('🔄', 'Auto-Update', 'App checks for updates on startup; use "Check for updates" above to check any time'),
                   const SizedBox(height: 24),
 
                   // System Requirements

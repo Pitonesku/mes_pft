@@ -172,6 +172,11 @@ class InstallPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
             } else {
                 if (hasPermission) {
                     mResult?.success(SaveResultModel(false, "Install Cancel").toHashMap())
+                } else if (hasInstallPermission()) {
+                    // The "install unknown apps" settings screen always returns
+                    // RESULT_CANCELED on Back, even after the user granted the
+                    // permission: re-check it and go on with the install.
+                    installApk(apkFilePath, "")
                 } else {
                     mResult?.success(
                         SaveResultModel(
