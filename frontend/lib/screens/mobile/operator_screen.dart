@@ -96,6 +96,40 @@ class _ReportPageState extends State<ReportPage> {
   final List<MaterialItem> _hmGlue = [];
   final List<MaterialItem> _pvaGlue = [];
   final List<MaterialItem> _triacetin = [];
+  // Combined filters: whole boxes of our own base rods (no acetate / triacetin).
+  final List<BaseRodItem> _baseRods = [];
+
+  /// Base-rod product names of the selected MO (from the Odoo BoM).
+  List<String> get _baseRodTypes {
+    final list = _selectedPO?.allowedMaterials?['base_rod'];
+    if (list is! List) return [];
+    return list
+        .map((e) => (e is Map ? e['product_name']?.toString() ?? '' : ''))
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  /// A combined filter is made from base rods: the BoM has at least one.
+  bool get _isCombined => _baseRodTypes.isNotEmpty;
+
+  int get _totalBaseRodBoxes =>
+      _baseRods.fold(0, (sum, it) => sum + it.boxCount);
+
+  /// One empty row per base-rod type of the MO, batch taken from [previous]
+  /// (last row of the same type in the previous report) when available.
+  void _resetBaseRods({List<dynamic>? previous}) {
+    _baseRods.clear();
+    if (!_isCombined) return;
+    for (final t in _baseRodTypes) {
+      String batch = '';
+      for (final it in previous ?? const []) {
+        if (it is Map && it['type']?.toString() == t) {
+          batch = it['batch']?.toString() ?? '';
+        }
+      }
+      _baseRods.add(BaseRodItem(defaultType: t, defaultBatch: batch));
+    }
+  }
 
   @override
   void dispose() {
@@ -821,6 +855,14 @@ class _ReportPageState extends State<ReportPage> {
         _triacetin.add(MaterialItem(defaultType: foundPO.triacetinType));
       }
 
+      // Combined filter: no acetate / triacetin; base rods with the batch of
+      // the previous report, boxes left empty for this shift.
+      if (_isCombined) {
+        _acetate.clear();
+        _triacetin.clear();
+      }
+      _resetBaseRods(previous: d['base_rod_list'] as List<dynamic>?);
+
       _calculateProductionLog();
     });
 
@@ -1159,6 +1201,14 @@ class _ReportPageState extends State<ReportPage> {
               .toList(),
         );
       }
+      _baseRods.clear();
+      if (d['base_rod_list'] is List) {
+        _baseRods.addAll(
+          (d['base_rod_list'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(BaseRodItem.fromJson),
+        );
+      }
 
       _calculateProductionLog();
     });
@@ -1185,6 +1235,12 @@ class _ReportPageState extends State<ReportPage> {
       _pvaGlue.add(MaterialItem(defaultType: po.pvaGlueType));
       _triacetin.clear();
       _triacetin.add(MaterialItem(defaultType: po.triacetinType));
+
+      if (_isCombined) {
+        _acetate.clear();
+        _triacetin.clear();
+      }
+      _resetBaseRods();
 
       _calculateProductionLog();
     });
@@ -1340,6 +1396,7 @@ class _ReportPageState extends State<ReportPage> {
       'pva_list': _pvaGlue.map((m) => m.toJson()).toList(),
       'hm_list': _hmGlue.map((m) => m.toJson()).toList(),
       'tri_list': _triacetin.map((m) => m.toJson()).toList(),
+      'base_rod_list': _baseRods.map((m) => m.toJson()).toList(),
       'total_acetate': _calculateTotal(_acetate),
       'total_paper': _calculateTotal(_paper),
       'total_pva': _calculateTotal(_pvaGlue),
@@ -1444,6 +1501,7 @@ class _ReportPageState extends State<ReportPage> {
       "pva_list": _pvaGlue.map((m) => m.toJson()).toList(),
       "hm_list": _hmGlue.map((m) => m.toJson()).toList(),
       "tri_list": _triacetin.map((m) => m.toJson()).toList(),
+      "base_rod_list": _baseRods.map((m) => m.toJson()).toList(),
     };
   }
 
@@ -1608,6 +1666,7 @@ class _ReportPageState extends State<ReportPage> {
           addMaterials('PVA (Cold Glue)', data['pva_list'] as List<dynamic>?);
           addMaterials('Hot Melt Glue', data['hm_list'] as List<dynamic>?);
           addMaterials('Triacetin', data['tri_list'] as List<dynamic>?);
+          addMaterials('Base Rods (boxes)', data['base_rod_list'] as List<dynamic>?);
 
           addSection('Remarks');
           rows.add(
@@ -1640,6 +1699,15 @@ class _ReportPageState extends State<ReportPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Please fill all required fields correctly!"),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (_isCombined && _totalBaseRodBoxes <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Combined filter: enter the base-rod boxes used."),
           backgroundColor: Colors.red,
         ),
       );
@@ -1732,6 +1800,7 @@ class _ReportPageState extends State<ReportPage> {
                           ),
                           _buildPreviewMaterialList("Hot Melt Glue", _hmGlue),
                           _buildPreviewMaterialList("Triacetin", _triacetin),
+                          _buildPreviewBaseRods(),
 
                           _previewSectionTitle("5. Remarks"),
                           Text(
@@ -2102,6 +2171,7 @@ class _ReportPageState extends State<ReportPage> {
                 addMaterialsTable('PVA (Cold Glue)', reportData['pva_list'] as List<dynamic>?);
                 addMaterialsTable('Hot Melt Glue', reportData['hm_list'] as List<dynamic>?);
                 addMaterialsTable('Triacetin', reportData['tri_list'] as List<dynamic>?);
+                addMaterialsTable('Base Rods (boxes)', reportData['base_rod_list'] as List<dynamic>?);
 
                 addSection('Remarks');
                 rows.add(pw.Text(
@@ -2935,6 +3005,8 @@ class _ReportPageState extends State<ReportPage> {
                 ),
 
                 _buildSectionHeader("Raw Materials"),
+                if (_isCombined) _buildBaseRodTable(),
+                if (!_isCombined)
                 _buildMaterialTable(
                   "Acetate (Tow)",
                   _acetate,
@@ -2959,6 +3031,7 @@ class _ReportPageState extends State<ReportPage> {
                   _selectedPO?.hmGlueType ?? "",
                   MaterialCategory.hotMelt,
                 ),
+                if (!_isCombined)
                 _buildMaterialTable(
                   "Triacetin",
                   _triacetin,
@@ -3168,6 +3241,187 @@ class _ReportPageState extends State<ReportPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Base rods of a combined filter: type (from the BoM), batch from the box /
+  /// pallet label, whole boxes poured into the hoppers. "+" adds another batch.
+  Widget _buildBaseRodTable() {
+    final fieldStyle = InputDecoration(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      isDense: true,
+    );
+    final types = _baseRodTypes;
+    return Card(
+      elevation: 2,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  "Base Rods (boxes)",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Colors.deepPurple,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle, color: Colors.green, size: 28),
+                  onPressed: () => setState(() => _baseRods.add(BaseRodItem(
+                        defaultType: types.length == 1 ? types.first : '',
+                      ))),
+                ),
+              ],
+            ),
+            const Divider(),
+            if (_baseRods.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(8.0),
+                child: Text(
+                  "No items added",
+                  style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
+                ),
+              ),
+            ..._baseRods.asMap().entries.map((e) {
+              final item = e.value;
+              final options = [...types];
+              final current = item.type.text;
+              if (current.isNotEmpty && !options.contains(current)) {
+                options.add(current);
+              }
+              final typeField = _labeledField(
+                "Base rod",
+                DropdownButtonFormField<String>(
+                  initialValue: current.isEmpty ? null : current,
+                  decoration: fieldStyle,
+                  isExpanded: true,
+                  validator: _reqValidator,
+                  items: options
+                      .map((m) => DropdownMenuItem(
+                            value: m,
+                            child: Text(m, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => item.type.text = v);
+                  },
+                ),
+              );
+              final batchField = _labeledField(
+                "Batch # (box label)",
+                TextFormField(
+                  controller: item.batch,
+                  decoration: fieldStyle,
+                  validator: _reqValidator,
+                ),
+              );
+              final boxesField = _labeledField(
+                "Boxes",
+                TextFormField(
+                  controller: item.boxes,
+                  keyboardType: TextInputType.number,
+                  decoration: fieldStyle,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (val) {
+                    final v = (val ?? '').trim();
+                    if (v.isEmpty) return 'Req';
+                    final n = int.tryParse(v);
+                    if (n == null) return 'Whole boxes';
+                    if (n < 0) return 'Must be >= 0';
+                    return null;
+                  },
+                  onChanged: (_) => setState(() {}),
+                ),
+              );
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  border: Border.all(color: Colors.grey[300]!),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 620;
+                  final delete = Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      onPressed: () => setState(() => _baseRods.removeAt(e.key).dispose()),
+                    ),
+                  );
+                  if (isNarrow) {
+                    return Column(children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: typeField),
+                        delete,
+                      ]),
+                      const SizedBox(height: 8),
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(flex: 3, child: batchField),
+                        const SizedBox(width: 8),
+                        Expanded(flex: 2, child: boxesField),
+                      ]),
+                    ]);
+                  }
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 4, child: typeField),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 3, child: batchField),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 2, child: boxesField),
+                    delete,
+                  ]);
+                }),
+              );
+            }),
+            const Divider(),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: Text(
+                  "TOTAL: $_totalBaseRodBoxes boxes",
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreviewBaseRods() {
+    if (_baseRods.isEmpty) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Base Rods (boxes)', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          for (final it in _baseRods)
+            Row(children: [
+              Expanded(flex: 4, child: Text(it.type.text)),
+              Expanded(flex: 2, child: Text(it.batch.text.isEmpty ? '-' : it.batch.text)),
+              Expanded(flex: 2, child: Text('${it.boxCount}', textAlign: TextAlign.right)),
+            ]),
+          Text('Total: $_totalBaseRodBoxes boxes',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
       ),
     );
   }

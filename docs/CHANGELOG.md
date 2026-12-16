@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.0] - 2026-11-02 (build 53) - po->mo rename, Odoo guardrails, A3-A9, web Runs & Audit
 
+### Merge: base rods + builds 57-58 (2026-12-16, 2.2.2 build 60)
+- Merges `feature/base-rods` (deployed alone as 2.2.1 build 59 on 2026-12-16) with builds 57-58 below. Not deployed yet; the deploy runs migrations 0032/0033.
+
+### Combined filters: base rods counted in whole boxes (2026-12-16, 2.2.1 build 59)
+- **Why:** combined filters (Dual/Triple) are made from our own base rods; the operator had no way to report them (owner decisions 2026-12-16).
+- **Odoo inbound:** BoM components that we produce ourselves arrive as category `base_rod` with `rods_per_box`; the tablet gets them in `allowed_materials.base_rod`.
+- **Tablet:** combined orders show a base-rod table (type, batch from the box label, whole boxes, "+" for more batches) instead of acetate/triacetin; `base_rod_list` is saved in drafts, reports, PDFs and previews.
+- **Backend:** `base_rod_list` in `materials_json`, kept on web edits, shown in Telegram/PDF; the Odoo write-back converts boxes x the base rod's Base Packaging into rods (exact product-name match first).
+- **Fix:** `find_backorder` returned the completed MO itself on the first split.
+- Tests: `tests/test_base_rods.py`, `frontend/test/base_rod_item_test.dart`; dev E2E `scripts/smoke_test_base_rods.py`.
+
 ### Operator Performance & Analytics - Phase A (data) + Phase B (web UI) (2026-11-10, build 58)
 - **Why:** give supervisors/managers transparent, objective operator KPIs and an AI-ready data foundation (raw metrics only in v1 - no composite scores).
 - **Data foundation (migration 0033):**

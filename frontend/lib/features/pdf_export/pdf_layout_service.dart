@@ -264,6 +264,7 @@ class PdfLayoutService {
     addRows('PVA Glue', data['pva_list']      as List?);
     addRows('Hot Melt', data['hm_list']       as List?);
     addRows('Triacetin',data['tri_list']      as List?);
+    addRows('Base Rods (boxes)', data['base_rod_list'] as List?);
 
     if (rows.isEmpty) return pw.SizedBox();
 

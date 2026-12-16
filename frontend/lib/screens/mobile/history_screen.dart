@@ -495,6 +495,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               _buildDetailMaterialSection("PVA Glue", data['pva_list'] as List<dynamic>?),
               _buildDetailMaterialSection("Hot Melt Glue", data['hm_list'] as List<dynamic>?),
               _buildDetailMaterialSection("Triacetin", data['tri_list'] as List<dynamic>?),
+              _buildDetailMaterialSection("Base Rods (boxes)", data['base_rod_list'] as List<dynamic>?),
 
               const SizedBox(height: 16),
               const Text("Remarks", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
@@ -745,6 +746,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           addMaterials('PVA Glue', data['pva_list'] as List<dynamic>?);
           addMaterials('Hot Melt Glue', data['hm_list'] as List<dynamic>?);
           addMaterials('Triacetin', data['tri_list'] as List<dynamic>?);
+          addMaterials('Base Rods (boxes)', data['base_rod_list'] as List<dynamic>?);
 
           addSection('Remarks');
           rows.add(pw.Text(

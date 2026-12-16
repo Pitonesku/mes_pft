@@ -62,6 +62,8 @@ class _ReportEditFormState extends State<_ReportEditForm> {
   final List<MaterialItem> _pva = [];
   final List<MaterialItem> _hm = [];
   final List<MaterialItem> _tri = [];
+  // Base rods (combined filters) are not editable here; keep them unchanged.
+  List<dynamic> _baseRodRaw = [];
 
   PurchaseOrder? _po;
 
@@ -110,6 +112,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
     _pva.addAll(_list(r['pva_list']));
     _hm.addAll(_list(r['hm_list']));
     _tri.addAll(_list(r['tri_list']));
+    if (r['base_rod_list'] is List) _baseRodRaw = List<dynamic>.from(r['base_rod_list']);
 
     _loadOptions();
   }
@@ -567,6 +570,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
       'pva_list': pvaList,
       'hm_list': hmList,
       'tri_list': triList,
+      if (_baseRodRaw.isNotEmpty) 'base_rod_list': _baseRodRaw,
     });
 
     final payload = <String, dynamic>{
