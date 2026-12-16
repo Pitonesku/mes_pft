@@ -239,6 +239,7 @@ class _ReportFullScreenState extends State<ReportFullScreen> {
           _materialBreakdown('PVA Glue', _report!['pva_list']),
           _materialBreakdown('Hot Melt Glue', _report!['hm_list']),
           _materialBreakdown('Triacetin', _report!['tri_list']),
+          _materialBreakdown('Base Rods (boxes)', _report!['base_rod_list']),
         ]),
         if (_report!['remarks']?.toString().isNotEmpty == true)
           _card('REMARKS', [

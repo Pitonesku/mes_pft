@@ -195,6 +195,8 @@ class ReportBase(BaseModel):
     pva_list: Optional[List[dict]] = None
     hm_list: Optional[List[dict]] = None
     tri_list: Optional[List[dict]] = None
+    # Combined filters: [{type, batch, boxes}] - whole boxes of our own base rods.
+    base_rod_list: Optional[List[dict]] = None
     # ------------------------------------------------
 
     # System fields for the change history

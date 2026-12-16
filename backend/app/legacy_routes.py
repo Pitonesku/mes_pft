@@ -326,6 +326,7 @@ def get_reports(start_date: str | None = None, end_date: str | None = None, incl
                 report_item['pva_list'] = parsed.get('pva_list', [])
                 report_item['hm_list'] = parsed.get('hm_list', [])
                 report_item['tri_list'] = parsed.get('tri_list', [])
+                report_item['base_rod_list'] = parsed.get('base_rod_list', [])
                 result.append(report_item)
                 continue
         except Exception:
@@ -405,6 +406,7 @@ def get_last_report_by_machine(machine_name: str, db: Session = Depends(get_db))
             report_item['pva_list'] = parsed.get('pva_list', [])
             report_item['hm_list'] = parsed.get('hm_list', [])
             report_item['tri_list'] = parsed.get('tri_list', [])
+            report_item['base_rod_list'] = parsed.get('base_rod_list', [])
             return report_item
     except Exception:
         pass
@@ -459,6 +461,7 @@ def get_report_by_id(report_id: int, db: Session = Depends(get_db)):
             report_item['pva_list'] = parsed.get('pva_list', [])
             report_item['hm_list'] = parsed.get('hm_list', [])
             report_item['tri_list'] = parsed.get('tri_list', [])
+            report_item['base_rod_list'] = parsed.get('base_rod_list', [])
             return report_item
     except Exception:
         pass
@@ -964,6 +967,7 @@ def create_report(
         pva_list = payload.pop('pva_list', None)
         hm_list = payload.pop('hm_list', None)
         tri_list = payload.pop('tri_list', None)
+        base_rod_list = payload.pop('base_rod_list', None)
 
         acetate_type, acetate_batch = resolve_material_fields(
             acetate_list,
@@ -1009,6 +1013,7 @@ def create_report(
                 'pva_list': pva_list or [],
                 'hm_list': hm_list or [],
                 'tri_list': tri_list or [],
+                'base_rod_list': base_rod_list or [],
             })
         except Exception:
             payload['materials_json'] = ''
@@ -1130,6 +1135,9 @@ def create_report(
             text += f"PVA Glue: {report_data.total_pva} kg | "
             text += f"Hot Melt Glue: {report_data.total_hm} kg | "
             text += f"Triacetin: {report_data.total_triacetin} kg"
+        base_boxes = sum(int(float(i.get('boxes') or i.get('used') or 0)) for i in (base_rod_list or []) if isinstance(i, dict))
+        if base_boxes:
+            text += f"\nBase rods: {base_boxes} boxes"
 
         text += (
             f"\n\nTotal PO Produced: {total_produced_absolute}\n"
@@ -1200,6 +1208,7 @@ def sync_report(
         pva_list = p.pop('pva_list', None)
         hm_list = p.pop('hm_list', None)
         tri_list = p.pop('tri_list', None)
+        base_rod_list = p.pop('base_rod_list', None)
 
         acetate_type, acetate_batch = resolve_material_fields(acetate_list, p.get('acetate_type', ''), p.get('acetate_batch', ''))
         paper_type, paper_batch = resolve_material_fields(paper_list, p.get('paper_type', ''), p.get('paper_batch', ''))
@@ -1224,6 +1233,7 @@ def sync_report(
                 'pva_list': pva_list or [],
                 'hm_list': hm_list or [],
                 'tri_list': tri_list or [],
+                'base_rod_list': base_rod_list or [],
             })
         except Exception:
             p['materials_json'] = ''
@@ -1473,6 +1483,7 @@ def get_deleted_reports(
                 report_item['pva_list'] = parsed.get('pva_list', [])
                 report_item['hm_list'] = parsed.get('hm_list', [])
                 report_item['tri_list'] = parsed.get('tri_list', [])
+                report_item['base_rod_list'] = parsed.get('base_rod_list', [])
         except Exception:
             pass
         result.append(report_item)
@@ -1503,6 +1514,25 @@ EDITABLE_REPORT_FIELDS = {
     "materials_json", "remarks", "is_archived",
     "is_modified_manually",
 }
+
+
+def _keep_base_rods(old_json, new_json):
+    """Carry ``base_rod_list`` over when an edit's materials_json lacks it.
+
+    Clients built before combined filters rebuild materials_json from the five
+    classic lists only; without this the base-rod consumption would be lost.
+    """
+    try:
+        old = json.loads(old_json or "{}")
+        new = json.loads(new_json or "{}") if isinstance(new_json, str) else dict(new_json or {})
+    except (TypeError, ValueError):
+        return new_json
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return new_json
+    if old.get('base_rod_list') and 'base_rod_list' not in new:
+        new['base_rod_list'] = old['base_rod_list']
+        return json.dumps(new)
+    return new_json
 
 
 @router.put("/api/reports/{report_id}")
@@ -1565,6 +1595,9 @@ def update_report(
     changed_fields = []
     old_values = {}
     new_values = {}
+
+    if 'materials_json' in payload:
+        payload['materials_json'] = _keep_base_rods(db_report.materials_json, payload['materials_json'])
 
     for key, value in payload.items():
         if key in applicable_fields and key != 'id':
@@ -2236,6 +2269,7 @@ def get_po_audit_summary(po_id: int, db: Session = Depends(get_db)):
             _add_from_list("PVA Glue", parsed_mj.get('pva_list',     []), "kg")
             _add_from_list("Hot Melt", parsed_mj.get('hm_list',      []), "kg")
             _add_from_list("Triacetin",parsed_mj.get('tri_list',     []), "kg")
+            _add_from_list("Base Rods",parsed_mj.get('base_rod_list', []), "box")
         else:
             # Old format: flat total columns
             materials_data = [

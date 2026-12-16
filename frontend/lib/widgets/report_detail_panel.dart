@@ -188,6 +188,7 @@ class ReportDetailPanel extends StatelessWidget {
         addMaterials('PVA Glue', report['pva_list'] as List?);
         addMaterials('Hot Melt Glue', report['hm_list'] as List?);
         addMaterials('Triacetin', report['tri_list'] as List?);
+        addMaterials('Base Rods (boxes)', report['base_rod_list'] as List?);
         addSection('Remarks');
         rows.add(pw.Text(
           (report['remarks']?.toString().isNotEmpty == true) ? report['remarks'] : 'No comments.',
@@ -317,6 +318,7 @@ class ReportDetailPanel extends StatelessWidget {
               _materialBreakdown('PVA Glue',     report['pva_list']     as List?),
               _materialBreakdown('Hot Melt Glue',report['hm_list']      as List?),
               _materialBreakdown('Triacetin',    report['tri_list']     as List?),
+              _materialBreakdown('Base Rods (boxes)', report['base_rod_list'] as List?),
             ]),
 
             QualitySummaryCard(key: ValueKey(report['id']), report: report),

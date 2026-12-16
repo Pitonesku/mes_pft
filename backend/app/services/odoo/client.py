@@ -465,7 +465,13 @@ class OdooClient:
                 )
             if move is None:
                 target = normalize_product_name(name)
+                # Exact name first (base rods differ only in size, e.g. 7.65*80 vs
+                # 7.65*120), then the historical substring match.
                 move = next(
+                    (m for m in moves
+                     if m["id"] not in used_moves and _name_matches(m, target, exact=True)),
+                    None,
+                ) or next(
                     (m for m in moves
                      if m["id"] not in used_moves and _name_matches(m, target)),
                     None,
@@ -649,6 +655,18 @@ class OdooClient:
                 return self.convert_rods(qty, move_uom)
             return None
 
+        if unit == "box":
+            # Base rods of a combined filter: whole boxes -> rods via the base
+            # rod's own Base Packaging (the box it was produced in), then into the
+            # move UoM (e.g. 1000pcs). Unknown box size -> never guess.
+            if not cat or "unit" not in cat:
+                return None
+            pid = _id_ref(move.get("product_id"))
+            rods_per_box = self.rods_per_box(pid) if pid else None
+            if not rods_per_box:
+                return None
+            return self.convert_rods(qty * rods_per_box, move_uom)
+
         if unit == "bob":
             if cat and "unit" in cat:
                 # Paper tracked as a count of bobbins/rolls: report the count as-is.
@@ -662,6 +680,30 @@ class OdooClient:
             return None
 
         return None
+
+    def rods_per_box(self, product_id: int) -> Optional[int]:
+        """Rods in one box of ``product_id`` from its Base Packaging, or None.
+
+        Mirrors mes_integration ``_rods_per_box``: packaging qty is in the product
+        UoM (e.g. 4.8 x 1000pcs) -> qty * ratio = rods (4800).
+        """
+        cache = self.__dict__.setdefault("_rods_per_box_cache", {})
+        if product_id in cache:
+            return cache[product_id]
+        result = None
+        pkgs = self.search_read(
+            "product.packaging",
+            [["product_id", "=", int(product_id)], ["is_base_packaging", "=", True]],
+            ["qty", "product_uom_id"],
+            limit=1,
+        )
+        if pkgs:
+            qty = _num(pkgs[0].get("qty")) or 0.0
+            uom_id = _id_ref(pkgs[0].get("product_uom_id"))
+            if qty and uom_id:
+                result = int(round(qty * self.resolve_uom_ratio(uom_id))) or None
+        cache[product_id] = result
+        return result
 
     def apply_consumption(self, mo_id: int, plan: Dict[str, Any]) -> Dict[str, Any]:
         """Write the planned quantities onto the MO's raw stock moves."""
@@ -735,9 +777,15 @@ class OdooClient:
         if not group_id:
             return None
         seq = int(mo.get("backorder_sequence") or 0)
+        domain = [["procurement_group_id", "=", group_id], ["backorder_sequence", ">", seq]]
+        # ``mo`` is read BEFORE button_mark_done: on the first split Odoo renumbers
+        # the original MO itself from sequence 0 to 1 (-001), so it must be excluded
+        # or it would be returned as its own backorder.
+        if mo.get("id"):
+            domain.append(["id", "!=", int(mo["id"])])
         found = self.search_read(
             "mrp.production",
-            [["procurement_group_id", "=", group_id], ["backorder_sequence", ">", seq]],
+            domain,
             ["id", "backorder_sequence"],
             limit=1,
             order="backorder_sequence asc, id asc",
@@ -936,12 +984,14 @@ def normalize_product_name(name: str) -> str:
     return re.sub(r"\s+", " ", n).strip()
 
 
-def _name_matches(move: Dict[str, Any], target: str) -> bool:
+def _name_matches(move: Dict[str, Any], target: str, exact: bool = False) -> bool:
     """True when the move's product name matches the normalized report name."""
     prod = move.get("product_id") or []
     name = normalize_product_name(str(prod[1] if isinstance(prod, (list, tuple)) and len(prod) > 1 else ""))
     if not name or not target:
         return False
+    if exact:
+        return name == target
     return name == target or name in target or target in name
 
 

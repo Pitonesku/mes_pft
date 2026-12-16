@@ -60,13 +60,14 @@ def report_to_dict(report) -> dict:
         "pva_list": [],
         "hm_list": [],
         "tri_list": [],
+        "base_rod_list": [],
     }
     try:
         if report.materials_json:
             parsed = json.loads(report.materials_json)
             for key, field in (("acetate_list", "acetate_list"), ("paper_list", "paper_list"),
                                ("pva_list", "pva_list"), ("hm_list", "hm_list"),
-                               ("tri_list", "tri_list")):
+                               ("tri_list", "tri_list"), ("base_rod_list", "base_rod_list")):
                 data[field] = parsed.get(key, []) if isinstance(parsed.get(key), list) else []
     except Exception:
         pass
@@ -632,7 +633,9 @@ class PDFReportGenerator:
             start = str(it.get('start', '-'))
             stop = str(it.get('stop', '-'))
             used = 0.0
-            if 'used' in it and it['used'] is not None:
+            if it.get('boxes') not in (None, ''):
+                used = float(it.get('boxes') or 0)
+            elif 'used' in it and it['used'] is not None:
                 used = float(it['used'] or 0)
             else:
                 s = float(it.get('start', 0) or 0)
@@ -750,6 +753,7 @@ class PDFReportGenerator:
                 'PVA Glue': report_data.get('pva_list', []),
                 'Hot Melt Glue': report_data.get('hm_list', []),
                 'Triacetin': report_data.get('tri_list', []),
+                'Base Rods (boxes)': report_data.get('base_rod_list', []),
             }
             has_any_mats = any(isinstance(v, list) and len(v) > 0 for v in mat_lists.values())
             if has_any_mats:
@@ -996,6 +1000,7 @@ class PDFReportGenerator:
                                 ("pva_list", "PVA Glue"),
                                 ("hm_list", "Hot Melt Glue"),
                                 ("tri_list", "Triacetin"),
+                                ("base_rod_list", "Base Rods (boxes)"),
                             ]:
                                 items = parsed.get(key, [])
                                 for item in items:

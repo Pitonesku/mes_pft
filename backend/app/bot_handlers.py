@@ -1755,6 +1755,7 @@ async def cb_generate_pdf(callback: CallbackQuery, bot: Bot):
                 report_data["pva_list"] = parsed.get("pva_list", [])
                 report_data["hm_list"] = parsed.get("hm_list", [])
                 report_data["tri_list"] = parsed.get("tri_list", [])
+                report_data["base_rod_list"] = parsed.get("base_rod_list", [])
             else:
                 report_data["acetate_list"] = []
                 report_data["paper_list"] = []

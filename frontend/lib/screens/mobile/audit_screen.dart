@@ -244,6 +244,7 @@ class _AuditPageState extends State<AuditPage> {
         {'key': 'pva_list', 'category': 'PVA Glue', 'unit': 'kg'},
         {'key': 'hm_list', 'category': 'Hot Melt Glue', 'unit': 'kg'},
         {'key': 'tri_list', 'category': 'Triacetin', 'unit': 'kg'},
+        {'key': 'base_rod_list', 'category': 'Base Rods', 'unit': 'box'},
       ];
 
       for (final spec in materialSpecs) {

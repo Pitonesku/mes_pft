@@ -363,6 +363,48 @@ class MaterialItem {
   }
 }
 
+/// One row of base-rod consumption for a combined filter: which base rod,
+/// which batch (printed on the box / pallet) and how many WHOLE boxes went into
+/// the hoppers. The server converts boxes into rods with the base rod's own box
+/// size from Odoo.
+class BaseRodItem {
+  final TextEditingController type;
+  final TextEditingController batch;
+  final TextEditingController boxes;
+
+  BaseRodItem({String defaultType = "", String defaultBatch = ""})
+      : type = TextEditingController(text: defaultType),
+        batch = TextEditingController(text: defaultBatch),
+        boxes = TextEditingController();
+
+  int get boxCount => int.tryParse(boxes.text.trim()) ?? 0;
+
+  Map<String, dynamic> toJson() => {
+        'type': type.text,
+        'batch': batch.text,
+        'boxes': boxCount,
+        'used': boxCount, // generic readers (PDF, totals) use 'used'
+      };
+
+  factory BaseRodItem.fromJson(Map<String, dynamic> json) {
+    final item = BaseRodItem(
+      defaultType: json['type']?.toString() ?? '',
+      defaultBatch: json['batch']?.toString() ?? '',
+    );
+    final b = json['boxes'] ?? json['used'];
+    if (b != null && b.toString().isNotEmpty) {
+      item.boxes.text = (num.tryParse(b.toString()) ?? 0).toInt().toString();
+    }
+    return item;
+  }
+
+  void dispose() {
+    type.dispose();
+    batch.dispose();
+    boxes.dispose();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Quality management (NCR + quarantine)
 // ---------------------------------------------------------------------------

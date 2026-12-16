@@ -72,6 +72,12 @@ OPEN_MO_STATES = ("confirmed", "progress", "to_close")
 # dropped — "not full BOM required, only direct filter rod materials".
 _DIRECT_MATERIAL_GROUPS = ("acetate", "paper", "triacetin", "glue")
 
+# Base rods (rods we produce ourselves, the input of a combined filter) are never
+# classified by name: Odoo marks them explicitly with category ``base_rod``
+# (mes_integration >= 18.0.1.6.0).
+BASE_ROD = "base_rod"
+_SYNCED_GROUPS = _DIRECT_MATERIAL_GROUPS + (BASE_ROD,)
+
 _GROUP_KEYWORDS = {
     "acetate": ("acetate", "tow", "cerdia", "monoacetate"),
     "paper": ("paper", "plug wrap", "plugwrap", "tipping"),
@@ -210,7 +216,7 @@ def handle_mo_event(
     for seq, comp in enumerate(event.get("bom") or []):
         product_name = str(comp.get("product_name") or "").strip()
         category = comp.get("category") or _classify_material(product_name)
-        if category not in _DIRECT_MATERIAL_GROUPS:
+        if category not in _SYNCED_GROUPS:
             continue  # drop non-direct components (full BOM filtered out)
         session.add(
             models.ProductionRunComponent(
@@ -221,7 +227,10 @@ def handle_mo_event(
                 product_qty=float(comp.get("product_qty") or 0),
                 product_uom=comp.get("product_uom") or None,
                 odoo_bom_line_id=int(comp["odoo_bom_line_id"]) if comp.get("odoo_bom_line_id") else None,
-                material_id=_match_material(session, category, product_name, comp.get("odoo_product_id")),
+                material_id=(
+                    None if category == BASE_ROD
+                    else _match_material(session, category, product_name, comp.get("odoo_product_id"))
+                ),
             )
         )
 
