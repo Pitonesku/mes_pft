@@ -1,4 +1,5 @@
 // auth_screen.dart
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../models.dart';
@@ -12,6 +13,8 @@ import 'mobile/about_screen.dart';
 import 'web/web_shell.dart';
 import 'server_config_screen.dart';
 import '../core/offline_auth.dart';
+import '../theme/theme_mode_button.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -271,118 +274,323 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // --- Look: two designs that follow the app theme (light / dark) ----------
+  bool get _dark => Theme.of(context).brightness == Brightness.dark;
+  Color get _accent => _dark ? const Color(0xFF4CC9FF) : const Color(0xFF5A35C8);
+  Color get _titleColor => _dark ? Colors.white : const Color(0xFF241A4F);
+  Color get _mutedColor => _dark ? const Color(0xFF8F88B8) : const Color(0xFF8C88A3);
+  Color get _toolColor => _dark ? const Color(0xFF8E86B8) : const Color(0xFF9A97AC);
+
   @override
   Widget build(BuildContext context) {
+    final dark = _dark;
     return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Stack( // Используем Stack, чтобы наложить кнопку синхронизации сверху
-            alignment: Alignment.topRight,
-            children: [
-              Card(
-                margin: const EdgeInsets.all(24),
-                elevation: 4,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: _isLoadingData 
-                    ? _buildLoadingState() 
-                    : _buildLoginForm(),
+      body: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _LoginBackgroundPainter(dark: dark))),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+                    decoration: BoxDecoration(
+                      color: dark ? Colors.white.withValues(alpha: 0.06) : Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      border: dark
+                          ? Border.all(color: const Color(0xFFAA96FF).withValues(alpha: 0.28))
+                          : null,
+                      boxShadow: [
+                        BoxShadow(
+                          color: dark
+                              ? const Color(0xFF6E50FF).withValues(alpha: 0.18)
+                              : const Color(0xFF281964).withValues(alpha: 0.12),
+                          blurRadius: 40,
+                          offset: dark ? Offset.zero : const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildTools(),
+                        _isLoadingData ? _buildLoadingState() : _buildLoginForm(),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-               // Кнопка принудительного обновления (только когда нет загрузки)
-               if (!_isLoadingData)
-                 Positioned(
-                   top: 35,
-                   right: 35,
-                   child: Row(
-                     mainAxisSize: MainAxisSize.min,
-                     children: [
-                       IconButton(
-                         icon: const Icon(Icons.info_outline, color: Colors.deepPurple),
-                         tooltip: "About App",
-                         onPressed: () {
-                           Navigator.push(
-                             context,
-                             MaterialPageRoute(builder: (context) => const AboutScreen()),
-                           );
-                         },
-                       ),
-                       IconButton(
-                         icon: const Icon(Icons.sync, color: Colors.deepPurple),
-                         tooltip: "Force Update Data",
-                         onPressed: _forceSync,
-                       ),
-                       IconButton(
-                         icon: const Icon(Icons.dns_outlined, color: Colors.deepPurple),
-                         tooltip: "Server Settings",
-                         onPressed: _openServerSettings,
-                       ),
-                     ],
-                   ),
-                 ),
-            ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 12,
+            child: SafeArea(top: false, child: _buildVersionLabel()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Small service buttons in the card's corner: About, force sync, server
+  /// settings, theme.
+  Widget _buildTools() {
+    final hidden = _isLoadingData;
+    Widget tool(IconData icon, String tip, VoidCallback onTap) => IconButton(
+          icon: Icon(icon, size: 21, color: _toolColor),
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          onPressed: onTap,
+        );
+    return SizedBox(
+      height: 40,
+      child: hidden
+          ? null
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                tool(Icons.info_outline, 'About App', () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const AboutScreen()),
+                  );
+                }),
+                tool(Icons.sync, 'Force Update Data', _forceSync),
+                tool(Icons.dns_outlined, 'Server Settings', _openServerSettings),
+                ThemeModeButton(color: _toolColor),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildVersionLabel() {
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snap) {
+        final info = snap.data;
+        if (info == null) return const SizedBox.shrink();
+        return Text(
+          'v${info.version} · build ${info.buildNumber}',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: _dark ? const Color(0xFF6E6894) : const Color(0xFF9C99AE)),
+        );
+      },
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: _accent),
+          const SizedBox(height: 24),
+          Text("Syncing with Server...",
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: _titleColor)),
+          const SizedBox(height: 8),
+          Text("Checking data versions",
+              textAlign: TextAlign.center, style: TextStyle(color: _mutedColor, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _fieldDecoration(String label, IconData icon) {
+    final dark = _dark;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(
+        color: dark ? const Color(0xFFAA96FF).withValues(alpha: 0.22) : const Color(0xFFE3E1EC),
+      ),
+    );
+    return InputDecoration(
+      labelText: label,
+      labelStyle: TextStyle(color: dark ? const Color(0xFF8C86AE) : const Color(0xFF8D8AA0)),
+      floatingLabelStyle: TextStyle(color: _accent),
+      prefixIcon: Icon(icon, color: dark ? const Color(0xFF7FD4FF) : const Color(0xFF7A7590)),
+      filled: true,
+      fillColor: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF4F3F8),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(borderSide: BorderSide(color: _accent, width: 1.6)),
+    );
+  }
+
+  Widget _buildLoginForm() {
+    final dark = _dark;
+    final inputStyle = TextStyle(fontSize: 16, color: dark ? Colors.white : const Color(0xFF1E1A2E));
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTap: _onLogoTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.asset('assets/branding/app_icon.png', width: 92, height: 92),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text("Production Log",
+            style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: _titleColor)),
+        const SizedBox(height: 2),
+        Text("PROFILTER TECHNOLOGY",
+            style: TextStyle(fontSize: 12.5, letterSpacing: 1.6, color: _mutedColor)),
+        const SizedBox(height: 24),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text("Sign in to continue",
+              style: TextStyle(fontSize: 15, color: dark ? const Color(0xFFB9B3D9) : const Color(0xFF555555))),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _nameController,
+          style: inputStyle,
+          cursorColor: _accent,
+          decoration: _fieldDecoration("Username", Icons.person),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _passController,
+          obscureText: true,
+          style: inputStyle,
+          cursorColor: _accent,
+          decoration: _fieldDecoration("Password", Icons.lock),
+          onSubmitted: (_) => _login(),
+        ),
+        const SizedBox(height: 20),
+        _GradientButton(
+          label: "LOG IN",
+          colors: dark
+              ? const [Color(0xFF20BFFF), Color(0xFF7A5CFF)]
+              : const [Color(0xFF5A35C8), Color(0xFF3F6BF0)],
+          glow: dark ? const Color(0xFF50A0FF) : const Color(0xFF503CC8),
+          onPressed: _login,
+        ),
+        const SizedBox(height: 10),
+        TextButton(
+          onPressed: _showResetPasswordDialog,
+          child: Text("Forgot password?", style: TextStyle(color: _accent, fontWeight: FontWeight.w500)),
+        ),
+      ],
+    );
+  }
+}
+
+class _GradientButton extends StatelessWidget {
+  const _GradientButton({
+    required this.label,
+    required this.colors,
+    required this.glow,
+    required this.onPressed,
+  });
+
+  final String label;
+  final List<Color> colors;
+  final Color glow;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(colors: colors),
+        boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onPressed,
+          child: SizedBox(
+            height: 52,
+            width: double.infinity,
+            child: Center(
+              child: Text(label,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1)),
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildLoadingState() {
-    return const Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CircularProgressIndicator(color: Colors.deepPurple),
-        SizedBox(height: 24),
-        Text("Syncing with Server...", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-        SizedBox(height: 8),
-        Text("Checking data versions", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12)),
-      ],
+/// Login background. Dark: deep purple with a faint grid and two glowing
+/// chart lines (as in the app icon). Light: soft lavender gradient.
+class _LoginBackgroundPainter extends CustomPainter {
+  _LoginBackgroundPainter({required this.dark});
+
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    if (!dark) {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF7F5FD), Color(0xFFECEAF6)],
+          ).createShader(rect),
+      );
+      return;
+    }
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -0.64),
+          radius: 1.2,
+          colors: [Color(0xFF30226A), Color(0xFF170F36), Color(0xFF0C0920)],
+          stops: [0, 0.55, 1],
+        ).createShader(rect),
     );
+    final grid = Paint()
+      ..color = const Color(0xFF8C78FF).withValues(alpha: 0.07)
+      ..strokeWidth = 1;
+    const step = 44.0;
+    for (double x = 0; x <= size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (double y = 0; y <= size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    void wave(double baseY, double amp, Color color, double alpha) {
+      final path = Path()..moveTo(0, baseY);
+      for (double x = 0; x <= size.width; x += 4) {
+        path.lineTo(x, baseY + amp * math.sin(x / size.width * 4 * math.pi));
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: alpha * 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    final top = size.height * 0.16;
+    wave(top, 18, const Color(0xFF3FC6FF), 0.45);
+    wave(top + 28, 12, const Color(0xFFFF4FA0), 0.3);
   }
 
-  Widget _buildLoginForm() {
-    return Column(
-      mainAxisSize: MainAxisSize.min, 
-      children: [
-        GestureDetector(
-          onTap: _onLogoTap,
-          child: const Icon(Icons.account_circle, size: 80, color: Colors.deepPurple),
-        ),
-        const SizedBox(height: 16),
-        const Text("System Login", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 32),
-        TextField(
-          controller: _nameController, 
-          decoration: const InputDecoration(labelText: "Username", prefixIcon: Icon(Icons.person))
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _passController, 
-          obscureText: true, 
-          decoration: const InputDecoration(labelText: "Password", prefixIcon: Icon(Icons.lock)),
-          onSubmitted: (_) => _login(),
-        ),
-        const SizedBox(height: 24),
-        ElevatedButton(
-          onPressed: _login, 
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 50),
-            backgroundColor: Colors.deepPurple,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
-          ),
-          child: const Text("LOGIN", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))
-        ),
-        const SizedBox(height: 16),
-        TextButton(
-          onPressed: _showResetPasswordDialog, 
-          child: const Text("Forgot Password?", style: TextStyle(color: Colors.deepPurple))
-        )
-      ]
-    );
-  }
+  @override
+  bool shouldRepaint(covariant _LoginBackgroundPainter old) => old.dark != dark;
 }
 
 /// Bootstraps the app: restores a persisted session (token + user) before

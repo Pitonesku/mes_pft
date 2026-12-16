@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../models.dart';
 import '../../update_checker.dart';
+import '../../theme/theme_mode_button.dart';
 
 class AboutScreen extends StatefulWidget {
   final User? currentUser;
@@ -81,6 +82,10 @@ class _AboutScreenState extends State<AboutScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('Theme'),
+                  const SizedBox(height: 12),
+                  const Center(child: ThemeModeSelector()),
                   const SizedBox(height: 32),
 
                   // Overview section

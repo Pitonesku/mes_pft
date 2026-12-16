@@ -16,6 +16,7 @@ import 'quality_control_screen.dart';
 import 'users_screen.dart';
 import 'machines_shifts_screen.dart';
 import 'settings_screen.dart';
+import '../../theme/theme_mode_button.dart';
 import 'profile_screen.dart';
 import 'ai_analysis_screen.dart';
 import 'analytics_screen.dart';
@@ -296,6 +297,7 @@ class _WebShellState extends State<WebShell> {
               ),
             ),
           ),
+          const ThemeModeButton(color: Colors.white54),
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: IconButton(
