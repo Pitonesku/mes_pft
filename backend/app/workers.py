@@ -381,6 +381,26 @@ def shift_summary_recompute_worker():
         time.sleep(300)
 
 
+def operator_performance_worker():
+    """Recompute operator_performance fact rows flagged stale (e.g. after a
+    relink or run reassign). Additive/versioned like the shift-summary worker."""
+    from app.services import analytics_pipeline
+
+    time.sleep(90)  # let the app finish starting
+    while True:
+        db = SessionLocal()
+        try:
+            done = analytics_pipeline.recompute_stale(db, limit=200)
+            if done:
+                print(f"[Analytics] recomputed {done} stale operator fact row(s)")
+        except Exception as e:
+            db.rollback()
+            print(f"[Analytics] operator facts recompute error: {e}")
+        finally:
+            db.close()
+        time.sleep(300)
+
+
 WORKER_THREADS = (
     telegram_worker,
     telegram_outbox_worker,
@@ -389,6 +409,7 @@ WORKER_THREADS = (
     odoo_reconcile_worker,
     shift_auto_close_worker,
     shift_summary_recompute_worker,
+    operator_performance_worker,
 )
 
 

@@ -18,6 +18,8 @@ class _ManualTestsSettingsState extends State<ManualTestsSettings> {
   int? _machineId;
   List<Map<String, dynamic>> _parameters = [];
   final _reminderCtrl = TextEditingController();
+  final _autoAlarmCtrl = TextEditingController();
+  bool _mismatchEnabled = true;
 
   @override
   void initState() {
@@ -28,6 +30,7 @@ class _ManualTestsSettingsState extends State<ManualTestsSettings> {
   @override
   void dispose() {
     _reminderCtrl.dispose();
+    _autoAlarmCtrl.dispose();
     super.dispose();
   }
 
@@ -69,10 +72,14 @@ class _ManualTestsSettingsState extends State<ManualTestsSettings> {
       });
     }
     final reminder = cfg?['reminder_interval_minutes'];
+    final autoAlarm = cfg?['auto_measurement_alarm_minutes'];
     setState(() {
       _parameters = params;
       _reminderCtrl.text =
           (reminder is num && reminder > 0) ? reminder.toInt().toString() : '';
+      _autoAlarmCtrl.text =
+          (autoAlarm is num && autoAlarm > 0) ? autoAlarm.toInt().toString() : '';
+      _mismatchEnabled = cfg?['auto_measurement_mismatch_enabled'] != false;
     });
   }
 
@@ -88,8 +95,11 @@ class _ManualTestsSettingsState extends State<ManualTestsSettings> {
       };
     }
     final reminder = int.tryParse(_reminderCtrl.text.trim()) ?? 0;
+    final autoAlarm = int.tryParse(_autoAlarmCtrl.text.trim()) ?? 0;
     final ok = await ApiService.updateMachineManualTestConfig(id, config,
-        reminderIntervalMinutes: reminder);
+        reminderIntervalMinutes: reminder,
+        autoMeasurementAlarmMinutes: autoAlarm,
+        autoMeasurementMismatchEnabled: _mismatchEnabled);
     if (!mounted) return;
     setState(() => _saving = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -142,6 +152,30 @@ class _ManualTestsSettingsState extends State<ManualTestsSettings> {
                           decoration: const InputDecoration(
                               labelText: 'Reminder interval (minutes, 0 = off)',
                               border: OutlineInputBorder()),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _autoAlarmCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                              labelText:
+                                  'Auto-measurement alarm (minutes, 0 = off)',
+                              helperText:
+                                  'Alarm when the machine gets no automatic measurements '
+                                  'from the measuring station for this long.',
+                              border: OutlineInputBorder()),
+                        ),
+                        const SizedBox(height: 8),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                              'Warn when measurements arrive with a wrong order number'),
+                          subtitle: const Text(
+                              'Fires immediately when the measuring station sends a '
+                              'different order number than the one in production.'),
+                          value: _mismatchEnabled,
+                          onChanged: (v) =>
+                              setState(() => _mismatchEnabled = v ?? true),
                         ),
                         const SizedBox(height: 16),
                         if (_machineId != null) ..._parameterRows(),

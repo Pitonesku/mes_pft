@@ -49,6 +49,9 @@ from app.quality_stats import (
     triacetin_status,
 )
 from app.services import aggregation, bug_reports as bug_reports_svc, manual_check_rules, run_corrections, shift_lifecycle, shift_resolver, shift_windows
+from app.services import analytics_pipeline
+from app.services import measurement_heartbeat
+from app.services import operator_performance as opf
 from app.services import quarantine
 from app.services.manual_test_config import PARAMETERS, effective_config, sanitize_config
 from app.services.lot_number import lot_number
@@ -117,6 +120,17 @@ def _is_supervisor(user: models.User) -> bool:
 def _require_supervisor(user: models.User) -> None:
     if not _is_supervisor(user):
         raise HTTPException(status_code=403, detail="Supervisor (manager/admin) only")
+
+
+def _require_analytics_access(user: models.User) -> None:
+    """Operator performance analytics: admin/superadmin/manager (or the explicit
+    ``roles.can_view_analytics`` grant). Operators never see this surface."""
+    role = getattr(user, "role", None)
+    if _role_name(user) in ("admin", "superadmin", "manager"):
+        return
+    if role is not None and bool(getattr(role, "can_view_analytics", False)):
+        return
+    raise HTTPException(status_code=403, detail="Admin or manager access required")
 
 
 def _require_shift_operator_or_supervisor(user: models.User, shift: models.ShiftSession) -> None:
@@ -458,6 +472,11 @@ def open_shift(
         db.rollback()
         raise HTTPException(status_code=409, detail="This machine already has an open run - use takeover.")
     db.refresh(shift)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_SHIFT_OPEN,
+        operator_id=shift.operator_id, machine_id=shift.machine_id,
+        shift_id=shift.id, payload={"shift_name": shift.shift_name})
+    db.commit()
     return {**_shift_dict(shift), **_run_payload(db, run)}
 
 
@@ -578,6 +597,12 @@ def close_shift(
     ))
     odoo_outbound.enqueue_shift_summary(db, shift.id, version, summary_payload)
     db.commit()
+    analytics_pipeline.recompute_shift(db, shift.id)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_SHIFT_CLOSE,
+        operator_id=shift.operator_id, machine_id=shift.machine_id,
+        shift_id=shift.id, payload={"shift_name": shift.shift_name})
+    db.commit()
     return summary_payload
 
 
@@ -610,6 +635,12 @@ def switch_mo(
         db.rollback()
         raise HTTPException(status_code=409, detail="Machine already has an open run - refresh and retry.")
     db.refresh(run)
+    analytics_pipeline.recompute_shift(db, shift.id)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_MO_SWITCH,
+        operator_id=shift.operator_id, machine_id=run.machine_id,
+        shift_id=shift.id, run_id=run.id, payload={"mo_ref": run.mo_ref})
+    db.commit()
     return {**_run_dict(run), "spec_snapshot": run.spec_snapshot,
             "specs": _spec_limits_payload(aggregation.load_run_specs(db, run)), "changed": changed}
 
@@ -642,6 +673,12 @@ def change_machine(
         raise HTTPException(status_code=409, detail="Machine already has an open run - refresh and retry.")
     db.refresh(shift)
     db.refresh(run)
+    analytics_pipeline.recompute_shift(db, shift.id)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_MACHINE_CHANGE,
+        operator_id=shift.operator_id, machine_id=run.machine_id,
+        shift_id=shift.id, run_id=run.id, payload={"mo_ref": run.mo_ref})
+    db.commit()
     return {**_shift_dict(shift), **_run_payload(db, run)}
 
 
@@ -675,6 +712,13 @@ def reassign_run(
         db.rollback()
         raise HTTPException(status_code=409, detail="Machine already has an open run - refresh and retry.")
     db.refresh(run)
+    analytics_pipeline.upsert_run_facts(db, run)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_RUN_REASSIGN,
+        operator_id=current_user.id, machine_id=run.machine_id,
+        shift_id=run.shift_id, run_id=run.id,
+        payload={"mo_ref": run.mo_ref, "reason": payload.reason})
+    db.commit()
     return {**result, "run": _run_dict(run)}
 
 
@@ -723,6 +767,12 @@ def stop_shift(
     shift_lifecycle.close_shift_runs(db, shift, now)
     db.commit()
     db.refresh(shift)
+    analytics_pipeline.recompute_shift(db, shift.id)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_SHIFT_STOP,
+        operator_id=shift.operator_id, machine_id=shift.machine_id,
+        shift_id=shift.id, payload={"shift_name": shift.shift_name})
+    db.commit()
     return _shift_dict(shift)
 
 
@@ -1259,6 +1309,9 @@ def relink_unlinked(
                 models.QualityMeasurement.sample_id == s.id
             ).update({"shift_id": shift_id, "run_id": run_id}, synchronize_session=False)
             relinked += 1
+    db.commit()
+    # Quality re-attribution changed run-level stats: recompute affected facts.
+    analytics_pipeline.flag_stale(db)
     db.commit()
     return {
         "total_unlinked": len(samples),
@@ -3095,6 +3148,8 @@ def update_quality_settings(
 class ManualTestConfigPayload(BaseModel):
     config: Optional[Dict[str, Dict[str, bool]]] = None
     reminder_interval_minutes: Optional[int] = None
+    auto_measurement_alarm_minutes: Optional[int] = None
+    auto_measurement_mismatch_enabled: Optional[bool] = None
 
 
 def _machine_manual_test_config(machine: models.Machine) -> Dict[str, Any]:
@@ -3102,6 +3157,8 @@ def _machine_manual_test_config(machine: models.Machine) -> Dict[str, Any]:
     return {
         "machine_id": machine.id,
         "reminder_interval_minutes": machine.reminder_interval_minutes,
+        "auto_measurement_alarm_minutes": machine.auto_measurement_alarm_minutes,
+        "auto_measurement_mismatch_enabled": machine.auto_measurement_mismatch_enabled,
         "parameters": [
             {**p, **resolved[p["key"]]} for p in PARAMETERS
         ],
@@ -3169,9 +3226,227 @@ def update_machine_manual_test_config(
     machine.manual_test_config = sanitize_config(payload.config) or None
     if payload.reminder_interval_minutes is not None:
         machine.reminder_interval_minutes = payload.reminder_interval_minutes
+    if payload.auto_measurement_alarm_minutes is not None:
+        machine.auto_measurement_alarm_minutes = payload.auto_measurement_alarm_minutes
+    if payload.auto_measurement_mismatch_enabled is not None:
+        machine.auto_measurement_mismatch_enabled = payload.auto_measurement_mismatch_enabled
     db.commit()
     db.refresh(machine)
     return _machine_manual_test_config(machine)
+
+
+@router.get("/machines/{machine_id}/measurement-heartbeat")
+def machine_measurement_heartbeat(
+    machine_id: int,
+    window_minutes: int = Query(default=30, ge=5, le=480),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Auto-measurement heartbeat for the tablet's wrong-MO / stale alarm.
+
+    Returns the machine's last station measurement timestamps, the MO of its
+    open run and the evaluated alarm status (``ok | stale | mismatch |
+    no_shift``) with the per-machine alarm settings applied. The tablet polls
+    this while a shift is open and raises an acknowledge-able alarm on
+    ``stale`` (no measurements at all) or ``mismatch`` (measurements arriving
+    under an MO that matches no run of the open shift).
+    """
+    machine = db.get(models.Machine, machine_id)
+    if machine is None:
+        raise HTTPException(status_code=404, detail="Machine not found")
+
+    open_run = (
+        db.query(models.ProductionRun)
+        .filter(
+            models.ProductionRun.machine_id == machine.id,
+            models.ProductionRun.ended_at.is_(None),
+        )
+        .order_by(models.ProductionRun.seq.desc())
+        .first()
+    )
+    last_measurement_at = (
+        db.query(func.max(models.QualityMeasurement.measured_at))
+        .filter(models.QualityMeasurement.machine_id == machine.id)
+        .scalar()
+    )
+    last_linked_at = None
+    if open_run is not None:
+        last_linked_at = (
+            db.query(func.max(models.QualityMeasurement.measured_at))
+            .filter(
+                models.QualityMeasurement.machine_id == machine.id,
+                models.QualityMeasurement.run_id == open_run.id,
+            )
+            .scalar()
+        )
+    cutoff = _utcnow() - timedelta(minutes=window_minutes)
+    mismatch_count_recent = (
+        db.query(func.count(models.QualitySample.id))
+        .filter(
+            models.QualitySample.machine_id == machine.id,
+            models.QualitySample.link_status == shift_resolver.LINK_MO_MISMATCH,
+            models.QualitySample.produced_at >= cutoff,
+        )
+        .scalar()
+    ) or 0
+
+    status = measurement_heartbeat.evaluate_heartbeat(
+        now=_utcnow(),
+        open_mo=((open_run.mo_ref or "").strip() or None) if open_run is not None else None,
+        last_measurement_at=last_measurement_at,
+        mismatch_count_recent=int(mismatch_count_recent),
+        staleness_minutes=machine.auto_measurement_alarm_minutes,
+        mismatch_enabled=bool(machine.auto_measurement_mismatch_enabled),
+        run_started_at=open_run.started_at if open_run is not None else None,
+    )
+    return {
+        "machine_id": machine.id,
+        "open_mo": ((open_run.mo_ref or "").strip() or None) if open_run is not None else None,
+        "open_run_id": open_run.id if open_run is not None else None,
+        "last_measurement_at": last_measurement_at.isoformat() if last_measurement_at else None,
+        "last_linked_at": last_linked_at.isoformat() if last_linked_at else None,
+        "recent_mismatch_count": mismatch_count_recent,
+        "status": status,
+        "settings": {
+            "auto_measurement_alarm_minutes": machine.auto_measurement_alarm_minutes,
+            "auto_measurement_mismatch_enabled": bool(machine.auto_measurement_mismatch_enabled),
+        },
+        "window_minutes": window_minutes,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Operator performance analytics (admin / supervisor / manager)
+# ---------------------------------------------------------------------------
+
+def _fact_row_dict(row: models.OperatorPerformance) -> Dict[str, Any]:
+    def iso(dt):
+        return dt.isoformat() if dt else None
+
+    def fl(v):
+        return float(v) if v is not None else None
+
+    return {
+        "run_id": row.run_id,
+        "operator_id": row.operator_id,
+        "machine_id": row.machine_id,
+        "po_id": row.po_id,
+        "shift_id": row.shift_id,
+        "shift_name": row.shift_name,
+        "occurred_day": row.occurred_day.isoformat() if row.occurred_day else None,
+        "started_at": iso(row.started_at),
+        "ended_at": iso(row.ended_at),
+        "duration_min": fl(row.duration_min),
+        "rated_rods_per_min": row.rated_rods_per_min,
+        "rods_produced": row.rods_produced,
+        "rods_expected": row.rods_expected,
+        "efficiency_pct": fl(row.efficiency_pct),
+        "input_kg": fl(row.input_kg),
+        "waste_kg": fl(row.waste_kg),
+        "scrap_by_reason": row.scrap_by_reason or {},
+        "waste_rate_pct": fl(row.waste_rate_pct),
+        "waste_per_million": fl(row.waste_per_million),
+        "rods_tested": row.rods_tested,
+        "rods_rejected": row.rods_rejected,
+        "reject_rate_pct": fl(row.reject_rate_pct),
+        "quality_status": row.quality_status,
+        "quality_compliance_pct": fl(row.quality_compliance_pct),
+        "parameter_pass_rates": row.parameter_pass_rates or {},
+        "manual_checks_count": row.manual_checks_count,
+        "manual_checks_expected": fl(row.manual_checks_expected),
+        "manual_adherence_pct": fl(row.manual_adherence_pct),
+        "ncr_count": row.ncr_count,
+        "version": row.version,
+    }
+
+
+def _analytics_names(db: Session, rows: List[models.OperatorPerformance]) -> Dict[str, Dict[int, str]]:
+    user_ids = {r.operator_id for r in rows if r.operator_id is not None}
+    machine_ids = {r.machine_id for r in rows if r.machine_id is not None}
+    po_ids = {r.po_id for r in rows if r.po_id is not None}
+    users = {
+        u.id: u.username
+        for u in db.query(models.User).filter(models.User.id.in_(user_ids)).all()
+    } if user_ids else {}
+    machines = {
+        m.id: m.name
+        for m in db.query(models.Machine).filter(models.Machine.id.in_(machine_ids)).all()
+    } if machine_ids else {}
+    pos = {
+        p.id: p.mo_number
+        for p in db.query(models.PurchaseOrder).filter(models.PurchaseOrder.id.in_(po_ids)).all()
+    } if po_ids else {}
+    return {"operator": users, "machine": machines, "po": pos}
+
+
+@router.get("/analytics/operators")
+def operator_analytics(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    group_by: str = Query(default="operator", pattern="^(operator|machine|po|day|shift)$"),
+    operator_id: Optional[int] = None,
+    machine_id: Optional[int] = None,
+    po_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Aggregated operator performance (admin/supervisor/manager).
+
+    Reads the pre-aggregated ``operator_performance`` fact table and rolls the
+    run rows up by the requested dimension. Rates are re-derived from the sums
+    (never averaged). Filters: date range, operator, machine, PO.
+    """
+    _require_analytics_access(current_user)
+    query = db.query(models.OperatorPerformance)
+    if start_date:
+        query = query.filter(models.OperatorPerformance.occurred_day >= start_date)
+    if end_date:
+        query = query.filter(models.OperatorPerformance.occurred_day <= end_date)
+    if operator_id is not None:
+        query = query.filter(models.OperatorPerformance.operator_id == operator_id)
+    if machine_id is not None:
+        query = query.filter(models.OperatorPerformance.machine_id == machine_id)
+    if po_id is not None:
+        query = query.filter(models.OperatorPerformance.po_id == po_id)
+    rows = query.order_by(models.OperatorPerformance.occurred_day, models.OperatorPerformance.id).all()
+    names = _analytics_names(db, rows)
+
+    groups: Dict[Any, List[Dict[str, Any]]] = {}
+    for row in rows:
+        if group_by == "operator":
+            key = ("operator", row.operator_id)
+        elif group_by == "machine":
+            key = ("machine", row.machine_id)
+        elif group_by == "po":
+            key = ("po", row.po_id)
+        elif group_by == "day":
+            key = ("day", row.occurred_day)
+        else:  # shift
+            key = ("shift", row.shift_id)
+        groups.setdefault(key, []).append(_fact_row_dict(row))
+
+    result = []
+    for (dim, key), group_rows in groups.items():
+        label = None
+        if dim == "operator":
+            label = names["operator"].get(key) if key is not None else None
+        elif dim == "machine":
+            label = names["machine"].get(key) if key is not None else None
+        elif dim == "po":
+            label = names["po"].get(key) if key is not None else None
+        elif dim == "day":
+            label = key.isoformat() if key else None
+        else:
+            label = next(
+                (r["shift_name"] for r in group_rows if r.get("shift_name")), None)
+        result.append({
+            "dimension": dim,
+            "key": str(key),
+            "label": label,
+            "totals": opf.aggregate_facts(group_rows),
+        })
+    result.sort(key=lambda g: (g["dimension"], g["key"]))
+    return {"group_by": group_by, "rows": result, "fact_rows": len(rows)}
 
 
 @router.get("/machines/{machine_id}/manual-tests")
@@ -3217,6 +3492,98 @@ def machine_manual_tests(machine_id: int, db: Session = Depends(get_db)):
         "config": _machine_manual_test_config(machine),
         "checks": checks,
     }
+
+
+@router.get("/analytics/operators/{operator_id}")
+def operator_analytics_detail(
+    operator_id: int,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Drill-down for one operator: header totals, per-run rows, per-MO
+    roll-up and recent events."""
+    _require_analytics_access(current_user)
+    user = db.get(models.User, operator_id)
+    query = db.query(models.OperatorPerformance).filter(
+        models.OperatorPerformance.operator_id == operator_id)
+    if start_date:
+        query = query.filter(models.OperatorPerformance.occurred_day >= start_date)
+    if end_date:
+        query = query.filter(models.OperatorPerformance.occurred_day <= end_date)
+    rows = query.order_by(models.OperatorPerformance.started_at, models.OperatorPerformance.id).all()
+    names = _analytics_names(db, rows)
+    facts = [_fact_row_dict(r) for r in rows]
+
+    by_mo: Dict[Any, List[Dict[str, Any]]] = {}
+    for f in facts:
+        by_mo.setdefault(f["po_id"], []).append(f)
+
+    events = (
+        db.query(models.OperatorEvent)
+        .filter(models.OperatorEvent.operator_id == operator_id)
+        .order_by(models.OperatorEvent.occurred_at.desc())
+        .limit(100)
+        .all()
+    )
+    return {
+        "operator": {"id": operator_id, "username": user.username if user else None},
+        "totals": opf.aggregate_facts(facts),
+        "runs": [
+            {**f,
+             "mo_ref": names["po"].get(f["po_id"]),
+             "machine": names["machine"].get(f["machine_id"])}
+            for f in facts
+        ],
+        "by_mo": [
+            {"po_id": key, "mo_ref": names["po"].get(key),
+             "totals": opf.aggregate_facts(group)}
+            for key, group in sorted(by_mo.items(), key=lambda kv: str(kv[0]))
+        ],
+        "events": [
+            {"id": e.id,
+             "occurred_at": e.occurred_at.isoformat() if e.occurred_at else None,
+             "event_type": e.event_type,
+             "machine_id": e.machine_id,
+             "shift_id": e.shift_id,
+             "run_id": e.run_id,
+             "payload": e.payload or {}}
+            for e in events
+        ],
+    }
+
+
+@router.get("/analytics/events")
+def operator_events(
+    operator_id: Optional[int] = None,
+    machine_id: Optional[int] = None,
+    event_type: Optional[str] = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Recent operator events (shift open/close, MO switch, verify, ...)."""
+    _require_analytics_access(current_user)
+    query = db.query(models.OperatorEvent)
+    if operator_id is not None:
+        query = query.filter(models.OperatorEvent.operator_id == operator_id)
+    if machine_id is not None:
+        query = query.filter(models.OperatorEvent.machine_id == machine_id)
+    if event_type:
+        query = query.filter(models.OperatorEvent.event_type == event_type)
+    events = query.order_by(models.OperatorEvent.occurred_at.desc()).limit(limit).all()
+    return [
+        {"id": e.id,
+         "occurred_at": e.occurred_at.isoformat() if e.occurred_at else None,
+         "operator_id": e.operator_id,
+         "machine_id": e.machine_id,
+         "shift_id": e.shift_id,
+         "run_id": e.run_id,
+         "event_type": e.event_type,
+         "payload": e.payload or {}}
+        for e in events
+    ]
 
 
 @router.get("/quality/filters")
@@ -4150,6 +4517,13 @@ def submit_manual_check(
     db.add(check)
     db.commit()
     db.refresh(check)
+    analytics_pipeline.upsert_run_facts(db, run)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_MANUAL_CHECK,
+        operator_id=current_user.id, machine_id=check.machine_id,
+        shift_id=shift.id, run_id=run.id,
+        payload={"overall": overall, "mo_ref": run.mo_ref})
+    db.commit()
     return _manual_check_dict(check)
 
 
@@ -4425,6 +4799,16 @@ def create_ncr(
         db.rollback()
         raise _quality_error_to_http(exc) from exc
     db.refresh(ncr)
+    analytics_pipeline.log_event(
+        db, analytics_pipeline.EVENT_NCR_OPEN,
+        operator_id=current_user.id, machine_id=ncr.machine_id,
+        run_id=ncr.run_id, payload={"ncr": ncr.ncr_number, "mo_ref": ncr.mo_ref,
+                                     "severity": ncr.severity})
+    if ncr.run_id is not None:
+        run = db.get(models.ProductionRun, ncr.run_id)
+        if run is not None:
+            analytics_pipeline.upsert_run_facts(db, run)
+    db.commit()
     return _ncr_payload(db, ncr)
 
 

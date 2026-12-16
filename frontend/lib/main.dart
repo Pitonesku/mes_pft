@@ -11,8 +11,10 @@ import 'utils/logger_integration.dart';
 import 'utils/logger.dart';
 import 'api_service.dart';
 import 'dead_man_switch.dart';
+import 'measurement_heartbeat_monitor.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/dead_man_alert.dart';
+import 'widgets/measurement_heartbeat_alert.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -54,6 +56,7 @@ void main() async {
   ApiService.onUnauthorized = () {
     ApiService.clearSession();
     DeadManSwitch.instance.disarm();
+    MeasurementHeartbeatMonitor.instance.disarm();
     final nav = navigatorKey.currentState;
     if (nav != null && nav.mounted) {
       nav.pushAndRemoveUntil(
@@ -109,7 +112,9 @@ class MyApp extends StatelessWidget {
           title: 'Production System',
           navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
-          builder: (context, child) => DeadManAlert(child: SelectionArea(child: child!)),
+          builder: (context, child) => DeadManAlert(
+            child: MeasurementHeartbeatAlert(child: SelectionArea(child: child!)),
+          ),
           theme: controller.lightTheme,
           darkTheme: controller.darkTheme,
           themeMode: controller.mode,

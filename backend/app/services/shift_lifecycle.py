@@ -181,6 +181,9 @@ def open_run(
         started_at=started_at,
         status=RUN_OPEN,
         spec_snapshot=build_spec_snapshot(db, po),
+        # Operator snapshot at run creation: attribution survives takeovers
+        # and mid-shift rotations (operator analytics fact rows).
+        operator_id=shift.operator_id,
     )
     db.add(run)
     db.flush()

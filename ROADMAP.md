@@ -93,6 +93,46 @@ gaps as they are found. (`.clinerules`: consult this file before starting a task
   `ODOO_WEBHOOK_REQUIRE_TIMESTAMP=true` (already the `.env.example` default) once
   the production addon is upgraded.
 
+### Auto-measurement alarm (wrong station MO / stale measurements)
+- **Status:** ✅ Landed 2026-11-10 (build 57, migration 0032).
+- Tablet polls `GET /api/v2/machines/{id}/measurement-heartbeat` every 60 s while a
+  shift is open and raises an acknowledge-able alarm for (a) wrong order number on
+  the measuring station (`MO_MISMATCH`, ON by default, per-machine opt-out) and
+  (b) no automatic measurements for N minutes (`auto_measurement_alarm_minutes`,
+  opt-in). Pure rules in `services/measurement_heartbeat.py`; settings ride the
+  `manual-test-config` endpoints and the web Settings screen.
+
+### Open items found 2026-11-10 (production report audit)
+- **Server drops the MO on report submission:** `schemas.ReportBase` carries both
+  `po_number: str` and `mo_number: Optional[str] = None`; `ProductionReport(**model_dump())`
+  applies `mo_number=None` AFTER the `po_number` alias, wiping the value (report 625,
+  2026-11-10: PDF says 2610/108, DB says NULL). The self-heal in
+  `link_report_to_run` masks it for single-run shifts; multi-run shifts stay unlinked.
+  Fix: one canonical `mo_number` field that accepts `po_number` as an input alias.
+- **`GET /api/v2/reports/{id}/quality` resolves shifts only via `legacy_report_key`**,
+  which is NULL for every tablet/fixed-window shift since 2026-10-15 → the web
+  report detail Quality Summary shows "no data" for all recent reports even when
+  rods exist. Fix: resolve via `report.shift_id` → `run_id` → legacy key fallback.
+- **Station run-linking gaps:** rods on shifts 596–604, 609, 611, 613 have
+  `run_id = NULL` (MO_MISMATCH vs `2610/113`, fixed-window attribution). Needs a
+  QC decision + supervised relink (additive only).
+- **Ops:** the `MES_Server` scheduled task's uvicorn (venv python) has been hung
+  since 2026-11-03; production port 8000 is served by a manually started uvicorn
+  (system python). Must be repaired before the next reboot.
+
+### Operator Performance & Analytics module
+- **Status:** Phase A (data foundation) + Phase B (web UI) ✅ landed 2026-11-10
+  (build 58, migration 0033). Phase C (AI advisory) is the approved next step.
+- Raw KPIs per run: theoretical efficiency (per-machine rated speed, default
+  4700), waste rate/scrap by reason, quality compliance (pass rates), manual
+  test adherence, NCR count. No composite scores in v1 (decision).
+- `operator_performance` fact table (versioned/fingerprinted, worker-recomputed)
+  + `operator_events` event log = the ML/LLM feature source for Phase C.
+- Phase C plan (approved): statistical anomaly detection (EWMA/z-score, peer
+  baselines) + LLM-written explanations; automated shift handover summaries;
+  operator coaching digests. Delivery via Telegram AND the web Analytics panel
+  (deep-dive + on-demand `/api/ai/analyze` with operator-scoped context).
+
 ### Remaining open items (from the 2026-10-10 review)
 - **A7** — ✅ Resolved 2026-10-29: `aggregation.recompute_stale_summaries` +
   `shift_summary_recompute_worker` (7th worker, every 5 min, re-enqueues Odoo).

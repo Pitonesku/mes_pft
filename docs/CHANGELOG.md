@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.0] - 2026-11-02 (build 53) - po->mo rename, Odoo guardrails, A3-A9, web Runs & Audit
 
+### Operator Performance & Analytics - Phase A (data) + Phase B (web UI) (2026-11-10, build 58)
+- **Why:** give supervisors/managers transparent, objective operator KPIs and an AI-ready data foundation (raw metrics only in v1 - no composite scores).
+- **Data foundation (migration 0033):**
+  - `production_runs.operator_id` - operator snapshot at run creation (attribution survives takeovers/mid-shift rotations; backfilled from the shift).
+  - `machines.rated_rods_per_min` - per-machine rated speed; theoretical efficiency = rods / (duration x rated speed), system default 4700 (env `MES_RATED_RODS_PER_MIN`). No operator-entered efficiency is used.
+  - `roles.can_view_analytics` - granted to admin/superadmin/manager.
+  - `operator_performance` - one versioned, fingerprinted fact row per run: output, theoretical efficiency, waste (reason-coded scrap logs, report fallback), quality (pass rates / tested / rejected from the canonical run summary), manual-test adherence (checks vs reminder interval) and NCR count. Written at shift close/stop, MO/machine switch, run reassign, report verify, manual checks, NCRs; relink flags rows stale and a new `operator_performance_worker` recomputes them (8th worker).
+  - `operator_events` - append-only event log (SHIFT_OPEN/CLOSE/STOP, MO_SWITCH, MACHINE_CHANGE, RUN_REASSIGN, REPORT_VERIFIED/REJECTED, MANUAL_CHECK, NCR_OPEN) for the Phase-C AI advisory layer.
+- **API (admin/supervisor/manager only):** `GET /api/v2/analytics/operators` (group_by operator|machine|po|day|shift, date/operator/machine/PO filters; rates re-derived from sums), `GET /api/v2/analytics/operators/{id}` (drill-down: totals, per-run rows, per-MO roll-up, scrap by reason, events), `GET /api/v2/analytics/events`.
+- **Web console:** new `#/analytics` section (nav visible to manager/superAdmin only): leaderboard (sortable) + KPI header + date presets + group-by; clicking an operator opens the drill-down side panel.
+- Backfill: `python -m app.scripts.backfill_operator_performance` (--dry-run first; dev: 429 fact rows). 464 backend tests OK.
+
+### Auto-measurement alarm: wrong station MO + stale measurement warnings (2026-11-10, build 57)
+- **Why:** operators occasionally type the wrong order number on the measuring station; the rods arrive but never connect to the open order (`MO_MISMATCH`), which silently strips the Quality section from reports and run statistics (observed 2026-11-07/08: station `2610/113` vs run `2610/114`).
+- **What:** the tablet now polls a new `GET /api/v2/machines/{id}/measurement-heartbeat` endpoint every 60 s while a shift is open and raises a full-screen, acknowledge-able alarm:
+  - **Wrong order number** (default ON): measurements are arriving but under an MO that matches no run of the open shift → "check the order number on the measuring station".
+  - **No automatic measurements** (opt-in): no station measurement for N minutes → station/network warning; the message also points at the station's order number.
+  - **Acknowledge** closes the alarm and snoozes it (default 15 min, or the configured staleness interval) - a network delay can never lock the operator out; the next poll re-evaluates. Test MOs (`J...`) are exempt from the wrong-MO alarm; a grace period of one interval after run start prevents shift-start false alarms.
+- **Settings (web console → Settings → Manual Tests, per machine):** `machines.auto_measurement_alarm_minutes` (0 = off, opt-in) and `machines.auto_measurement_mismatch_enabled` (checked by default). Migration `0032`. Both fields also ride the existing `GET/PUT /api/v2/machines/{id}/manual-test-config` payload.
+- Pure evaluation rules live in `services/measurement_heartbeat.py` (unit-tested like `quality_stats`); new monitor `lib/measurement_heartbeat_monitor.dart` + `lib/widgets/measurement_heartbeat_alert.dart` mirror the dead-man's-switch pattern. 450 backend tests OK.
+
 ### Telegram report: Quality section after machine efficiency (2026-11-02, late night)
 - Self-heal for order-less reports: when a report arrives without an MO but its shift ran exactly ONE order, the run linker now attaches it to that run and backfills mo_number additively (multi-run shifts are never guessed). The Telegram header, PO counters and the Quality section then all work for such reports. Prod report 598 (05:40, PO #: None) repaired: mo=2610/111, run 625, PO 127 produced_qty 0 -> 1,692,000. 3 new tests; 436 total OK.
 

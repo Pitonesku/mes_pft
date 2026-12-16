@@ -1,10 +1,12 @@
 ﻿"""Manual QC check endpoints: validation, idempotency, void, permissions."""
 
 import unittest
+from datetime import timedelta
 
 from fastapi import HTTPException
 
-from app import v2_routes as v2
+from app import models, v2_routes as v2
+from app.services import shift_lifecycle as lc
 from tests.db_support import DbTestCase
 
 
@@ -92,11 +94,16 @@ class ManualCheckApiTests(DbTestCase):
             ["weight", "length", "hardness", "glue_seam", "cut_quality",
              "visual_cleanness", "triacetin"],
         )
+        # Auto-measurement alarm defaults: mismatch warning on, staleness timer off.
+        self.assertTrue(cfg["auto_measurement_mismatch_enabled"])
+        self.assertIsNone(cfg["auto_measurement_alarm_minutes"])
         v2.update_machine_manual_test_config(
             self.m1.id,
             v2.ManualTestConfigPayload(
                 config={"weight": {"is_visible": False, "is_required": True}},
                 reminder_interval_minutes=15,
+                auto_measurement_alarm_minutes=30,
+                auto_measurement_mismatch_enabled=False,
             ),
             db=self.db, current_user=self.user)
         cfg2 = v2.get_machine_manual_test_config(self.m1.id, db=self.db, current_user=self.user)
@@ -104,6 +111,76 @@ class ManualCheckApiTests(DbTestCase):
         self.assertFalse(weight["is_visible"])
         self.assertTrue(weight["is_required"])
         self.assertEqual(cfg2["reminder_interval_minutes"], 15)
+        self.assertEqual(cfg2["auto_measurement_alarm_minutes"], 30)
+        self.assertFalse(cfg2["auto_measurement_mismatch_enabled"])
+
+    def test_measurement_heartbeat_wrong_mo_is_mismatch_by_default(self):
+        hb = v2.machine_measurement_heartbeat(
+            self.m1.id, window_minutes=30, db=self.db, current_user=self.user)
+        self.assertEqual(hb["open_mo"], self.po_a.mo_number)
+        self.assertEqual(hb["status"], "ok")  # no data yet, staleness timer off
+
+        self.db.add(models.QualitySample(
+            shift_id=self.shift_id, run_id=None, machine_id=self.m1.id,
+            link_status="MO_MISMATCH", kind="PRODUCTION", sample_id="HB-1",
+            mo_ref="WRONG-MO", produced_at=lc.utcnow()))
+        self.db.flush()
+        hb = v2.machine_measurement_heartbeat(
+            self.m1.id, window_minutes=30, db=self.db, current_user=self.user)
+        self.assertEqual(hb["status"], "mismatch")
+        self.assertEqual(hb["recent_mismatch_count"], 1)
+
+        # Per-machine opt-out turns the mismatch alarm off.
+        v2.update_machine_manual_test_config(
+            self.m1.id, v2.ManualTestConfigPayload(auto_measurement_mismatch_enabled=False),
+            db=self.db, current_user=self.user)
+        hb = v2.machine_measurement_heartbeat(
+            self.m1.id, window_minutes=30, db=self.db, current_user=self.user)
+        self.assertEqual(hb["status"], "ok")
+        self.assertFalse(hb["settings"]["auto_measurement_mismatch_enabled"])
+
+    def test_measurement_heartbeat_stale_is_opt_in_and_respects_grace(self):
+        opened = v2.open_shift(
+            v2.ShiftOpen(machine_id=self.m2.id, po_id=self.po_b.id, shift_name="TEST-ONLY"),
+            db=self.db, current_user=self.user)
+        run = self.db.get(models.ProductionRun, opened["run"]["id"])
+        # Fresh run: inside the grace window even with the alarm enabled.
+        v2.update_machine_manual_test_config(
+            self.m2.id, v2.ManualTestConfigPayload(auto_measurement_alarm_minutes=30),
+            db=self.db, current_user=self.user)
+        hb = v2.machine_measurement_heartbeat(
+            self.m2.id, window_minutes=30, db=self.db, current_user=self.user)
+        self.assertEqual(hb["status"], "ok")
+
+        # Run started 2 hours ago and no measurements -> stale.
+        run.started_at = lc.utcnow() - timedelta(hours=2)
+        self.db.flush()
+        hb = v2.machine_measurement_heartbeat(
+            self.m2.id, window_minutes=30, db=self.db, current_user=self.user)
+        self.assertEqual(hb["status"], "stale")
+
+        # A fresh station measurement clears the alarm.
+        self.db.add(models.QualitySample(
+            shift_id=opened["id"], run_id=run.id, machine_id=self.m2.id,
+            link_status="LINKED", kind="PRODUCTION", sample_id="HB-2",
+            mo_ref=self.po_b.mo_number, produced_at=lc.utcnow()))
+        self.db.flush()
+        sample = self.db.query(models.QualitySample).filter_by(sample_id="HB-2").one()
+        self.db.add(models.QualityMeasurement(
+            sample_id=sample.id, shift_id=opened["id"], run_id=run.id,
+            machine_id=self.m2.id, measured_at=lc.utcnow(), rod_no=1, pd=320.0))
+        self.db.flush()
+        hb = v2.machine_measurement_heartbeat(
+            self.m2.id, window_minutes=30, db=self.db, current_user=self.user)
+        self.assertEqual(hb["status"], "ok")
+        self.assertIsNotNone(hb["last_measurement_at"])
+        self.assertIsNotNone(hb["last_linked_at"])
+
+    def test_measurement_heartbeat_unknown_machine_404(self):
+        with self.assertRaises(HTTPException) as ctx:
+            v2.machine_measurement_heartbeat(999999, window_minutes=30,
+                                             db=self.db, current_user=self.user)
+        self.assertEqual(ctx.exception.status_code, 404)
 
     def test_machine_manual_test_config_unknown_machine_404(self):
         with self.assertRaises(HTTPException) as ctx:

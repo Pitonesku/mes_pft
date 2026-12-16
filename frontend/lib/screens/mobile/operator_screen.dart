@@ -15,6 +15,7 @@ import 'manual_quality_checks_screen.dart';
 import 'pending_shifts_screen.dart';
 import '../../shift_context.dart';
 import '../../dead_man_switch.dart';
+import '../../measurement_heartbeat_monitor.dart';
 import '../../utils/logger.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
@@ -234,12 +235,16 @@ class _ReportPageState extends State<ReportPage> {
     if (machineId == null) {
       AppLog.i('[DeadManSwitch] arm: no machine -> disarm');
       DeadManSwitch.instance.disarm();
+      MeasurementHeartbeatMonitor.instance.disarm();
       return;
     }
     final cfg = await ApiService.fetchMachineManualTestConfig(machineId);
     final mins = cfg?['reminder_interval_minutes'];
     AppLog.i('[DeadManSwitch] arm: machine=$machineId cfg=$cfg');
     DeadManSwitch.instance.arm(mins is num ? mins.toInt() : null);
+    // Auto-measurement alarm follows the open shift: it reads its own
+    // per-machine settings from the heartbeat endpoint.
+    MeasurementHeartbeatMonitor.instance.arm(machineId);
   }
 
   void _openQualityChecks() {
@@ -965,6 +970,7 @@ class _ReportPageState extends State<ReportPage> {
         if (!mounted) return;
         setState(() => _activeShift = null);
         DeadManSwitch.instance.disarm();
+        MeasurementHeartbeatMonitor.instance.disarm();
         _toast('This shift is no longer active — start a new shift.');
       } else {
         _toast('Failed to stop shift');
@@ -975,6 +981,7 @@ class _ReportPageState extends State<ReportPage> {
     if (!mounted) return;
     setState(() => _activeShift = null);
     DeadManSwitch.instance.disarm();
+    MeasurementHeartbeatMonitor.instance.disarm();
   }
 
   Future<bool> _checkForMatchingDraft(ShiftContext ctx) async {

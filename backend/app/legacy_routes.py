@@ -1710,6 +1710,29 @@ def verify_report(
     db_report.verified_at = datetime.utcnow()
     db.commit()
 
+    # Operator analytics: verification is an event; approved reports may carry
+    # the authoritative produced quantity, so refresh the run's fact row.
+    try:
+        from app.services import analytics_pipeline
+        run = db.get(models.ProductionRun, db_report.run_id) if db_report.run_id else None
+        machine_id = run.machine_id if run is not None else None
+        if run is not None:
+            analytics_pipeline.upsert_run_facts(db, run)
+        analytics_pipeline.log_event(
+            db,
+            analytics_pipeline.EVENT_REPORT_VERIFIED if action == "approve"
+            else analytics_pipeline.EVENT_REPORT_REJECTED,
+            operator_id=current_user.id,
+            machine_id=machine_id,
+            shift_id=db_report.shift_id,
+            run_id=db_report.run_id,
+            payload={"mo_number": db_report.mo_number,
+                     "boxes": db_report.boxes_produced},
+        )
+        db.commit()
+    except Exception:  # noqa: BLE001 - analytics must never break verification
+        pass
+
     import json as _json
     audit_log = models.ReportAuditLog(
         report_id=db_report.id,

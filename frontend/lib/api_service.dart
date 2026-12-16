@@ -1146,11 +1146,19 @@ class ApiService {
 
   static Future<Map<String, dynamic>?> updateMachineManualTestConfig(
       int machineId, Map<String, dynamic> config,
-      {int? reminderIntervalMinutes}) async {
+      {int? reminderIntervalMinutes,
+      int? autoMeasurementAlarmMinutes,
+      bool? autoMeasurementMismatchEnabled}) async {
     try {
       final body = <String, dynamic>{'config': config};
       if (reminderIntervalMinutes != null) {
         body['reminder_interval_minutes'] = reminderIntervalMinutes;
+      }
+      if (autoMeasurementAlarmMinutes != null) {
+        body['auto_measurement_alarm_minutes'] = autoMeasurementAlarmMinutes;
+      }
+      if (autoMeasurementMismatchEnabled != null) {
+        body['auto_measurement_mismatch_enabled'] = autoMeasurementMismatchEnabled;
       }
       final response = await _httpClient
           .put(Uri.parse('$effectiveBaseUrl/v2/machines/$machineId/manual-test-config'),
@@ -1164,6 +1172,84 @@ class ApiService {
     } catch (e) {
       AppLog.e("updateMachineManualTestConfig error: $e");
       _fail(null, e.toString());
+      return null;
+    }
+  }
+
+  /// Auto-measurement heartbeat for the tablet alarm: last station measurement,
+  /// the open order and the evaluated alarm status (ok | stale | mismatch |
+  /// no_shift). Polled every 60s while a shift is open; failures are silent so
+  /// a transient network blip can never log the operator out.
+  static Future<Map<String, dynamic>?> fetchMeasurementHeartbeat(int machineId,
+      {int windowMinutes = 30}) async {
+    try {
+      final response = await _httpClient
+          .get(Uri.parse(
+              '$effectiveBaseUrl/v2/machines/$machineId/measurement-heartbeat?window_minutes=$windowMinutes'),
+              headers: _authHeaders())
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e) {
+      AppLog.w("fetchMeasurementHeartbeat error: $e");
+      return null;
+    }
+  }
+
+  /// Operator performance analytics (admin/supervisor/manager).
+  /// [groupBy]: operator | machine | po | day | shift.
+  static Future<Map<String, dynamic>?> fetchOperatorAnalytics({
+    String? startDate,
+    String? endDate,
+    String groupBy = 'operator',
+    int? operatorId,
+    int? machineId,
+    int? poId,
+  }) async {
+    try {
+      final qp = <String, String>{'group_by': groupBy};
+      if (startDate != null) qp['start_date'] = startDate;
+      if (endDate != null) qp['end_date'] = endDate;
+      if (operatorId != null) qp['operator_id'] = '$operatorId';
+      if (machineId != null) qp['machine_id'] = '$machineId';
+      if (poId != null) qp['po_id'] = '$poId';
+      final uri = Uri.parse('$effectiveBaseUrl/v2/analytics/operators')
+          .replace(queryParameters: qp);
+      final response = await _httpClient
+          .get(uri, headers: _authHeaders())
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      _fail(response.statusCode, _detailFrom(response.body));
+      return null;
+    } catch (e) {
+      AppLog.e("fetchOperatorAnalytics error: $e");
+      return null;
+    }
+  }
+
+  /// Drill-down for one operator: totals, per-run rows, per-MO roll-up, events.
+  static Future<Map<String, dynamic>?> fetchOperatorDetail(int operatorId,
+      {String? startDate, String? endDate}) async {
+    try {
+      final qp = <String, String>{};
+      if (startDate != null) qp['start_date'] = startDate;
+      if (endDate != null) qp['end_date'] = endDate;
+      final uri = Uri.parse('$effectiveBaseUrl/v2/analytics/operators/$operatorId')
+          .replace(queryParameters: qp);
+      final response = await _httpClient
+          .get(uri, headers: _authHeaders())
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      _fail(response.statusCode, _detailFrom(response.body));
+      return null;
+    } catch (e) {
+      AppLog.e("fetchOperatorDetail error: $e");
       return null;
     }
   }

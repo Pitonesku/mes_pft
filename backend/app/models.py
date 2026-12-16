@@ -25,6 +25,7 @@ class Role(Base):
     can_setup_machines = Column(Boolean, default=False)
     can_view_all_reports = Column(Boolean, default=False)
     can_manage_quality = Column(Boolean, default=False)  # create/close NCRs, post quarantine resolutions
+    can_view_analytics = Column(Boolean, default=False)  # operator performance analytics (admin/manager)
 
     users = relationship("User", back_populates="role")
 
@@ -85,6 +86,19 @@ class Machine(Base):
     # Minutes between manual QC tests before the operator app raises an in-app
     # "dead man's switch" reminder. NULL or 0 = disabled.
     reminder_interval_minutes = Column(Integer, nullable=True)
+
+    # Minutes without ANY station measurement before the operator app raises
+    # the "no recent automatic measurements" alarm. NULL or 0 = disabled.
+    auto_measurement_alarm_minutes = Column(Integer, nullable=True)
+
+    # Warn when recent station measurements arrive with an MO that matches no
+    # run of the machine's open shift (MO_MISMATCH). On by default; the web
+    # console Settings screen can disable it per machine.
+    auto_measurement_mismatch_enabled = Column(Boolean, nullable=False, default=True)
+
+    # Rated speed (rods/minute) used for the THEORETICAL efficiency calculation
+    # in operator analytics. NULL = system default (MES_RATED_RODS_PER_MIN, 4700).
+    rated_rods_per_min = Column(Integer, nullable=True)
 
     
 
@@ -417,6 +431,10 @@ class ProductionRun(Base):
     # Machine this run produced on. A shift is an operator session that may span
     # several machines; the run is the "where/what/when" unit (Option 2 model).
     machine_id = Column(Integer, ForeignKey("machines.id"), nullable=True, index=True)
+
+    # Operator snapshot at run creation (attribution survives takeovers and
+    # mid-shift rotations). Backfilled from the shift by migration 0033.
+    operator_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
 
 
 class ProductionRunComponent(Base):
@@ -777,6 +795,67 @@ class ShiftSummary(Base):
     input_fingerprint = Column(String(100), nullable=True)
     is_stale = Column(Boolean, nullable=False, default=False)
     payload = Column(JSONB, nullable=False)
+
+
+class OperatorPerformance(Base):
+    """Denormalized run-fact row for the Operator Performance & Analytics module.
+
+    One row per production run with all dimensions and raw KPI facts. Roll-ups
+    (operator / machine / PO / day / shift) are computed from this table; it is
+    also the ML feature source (one flat numeric row per run). Versioned +
+    fingerprinted like shift_summaries; a worker recomputes ``is_stale`` rows.
+    """
+    __tablename__ = "operator_performance"
+    id = Column(BigInteger, primary_key=True, index=True)
+    run_id = Column(BigInteger, ForeignKey("production_runs.id"), nullable=False, unique=True)
+    operator_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    machine_id = Column(Integer, ForeignKey("machines.id"), nullable=True, index=True)
+    po_id = Column(Integer, ForeignKey("purchase_orders.id"), nullable=True, index=True)
+    shift_id = Column(BigInteger, ForeignKey("shift_sessions.id"), nullable=True, index=True)
+    shift_name = Column(String(50), nullable=True)
+    occurred_day = Column(Date, nullable=True, index=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    ended_at = Column(DateTime(timezone=True), nullable=True)
+    duration_min = Column(Numeric(10, 2), nullable=True)
+    rated_rods_per_min = Column(Integer, nullable=True)
+    rods_produced = Column(BigInteger, nullable=True)
+    rods_expected = Column(BigInteger, nullable=True)
+    efficiency_pct = Column(Numeric(8, 2), nullable=True)
+    input_kg = Column(Numeric(14, 3), nullable=True)
+    waste_kg = Column(Numeric(14, 3), nullable=True)
+    scrap_by_reason = Column(JSONB, nullable=True)
+    waste_rate_pct = Column(Numeric(8, 3), nullable=True)
+    waste_per_million = Column(Numeric(10, 2), nullable=True)
+    rods_tested = Column(Integer, nullable=True)
+    rods_rejected = Column(Integer, nullable=True)
+    reject_rate_pct = Column(Numeric(8, 3), nullable=True)
+    quality_status = Column(String(10), nullable=True)
+    quality_compliance_pct = Column(Numeric(8, 2), nullable=True)
+    parameter_pass_rates = Column(JSONB, nullable=True)
+    manual_checks_count = Column(Integer, nullable=True)
+    manual_checks_expected = Column(Numeric(10, 2), nullable=True)
+    manual_adherence_pct = Column(Numeric(8, 2), nullable=True)
+    ncr_count = Column(Integer, nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+    input_fingerprint = Column(String(64), nullable=True)
+    is_stale = Column(Boolean, nullable=False, default=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class OperatorEvent(Base):
+    """Append-only event log for LLM narratives (shift handovers, anomaly
+    explanations). Never deleted; the AI advisory layer reads aggregates here,
+    not raw measurement data."""
+    __tablename__ = "operator_events"
+    id = Column(BigInteger, primary_key=True, index=True)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    operator_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    machine_id = Column(Integer, ForeignKey("machines.id"), nullable=True, index=True)
+    shift_id = Column(BigInteger, ForeignKey("shift_sessions.id"), nullable=True, index=True)
+    run_id = Column(BigInteger, ForeignKey("production_runs.id"), nullable=True, index=True)
+    event_type = Column(String(30), nullable=False)
+    payload = Column(JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class OdooShadowLog(Base):
