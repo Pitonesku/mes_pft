@@ -907,6 +907,21 @@ async def upload_pdf_report(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error uploading PDF: {str(e)}")
 
+def _normalize_report_mo_number(p: dict) -> None:
+    """Resolve the report's MO number from the tablet payload.
+
+    Tablets send the legacy key ``po_number``; schemas.ReportBase also has
+    ``mo_number`` (default None). Passing both to ProductionReport(**p) set
+    the MO through the ``po_number`` alias and then overwrote it with
+    ``mo_number=None`` (since migration 0030, 2026-11-02), so the report lost
+    its MO, was not linked to its run, and the manager had to retype it.
+    """
+    legacy = p.pop("po_number", None)
+    mo = p.get("mo_number") or legacy
+    mo = str(mo).strip() if mo is not None else ""
+    p["mo_number"] = None if mo in ("", "Unknown") else mo
+
+
 def _sanitize_report_fk_hints(p: dict, db: Session) -> None:
     """Client-supplied shift/run ids are hints only: drop the ones that no
     longer exist so the INSERT never violates a foreign key (a stale tablet
@@ -1028,6 +1043,7 @@ def create_report(
             payload['sync_at'] = submitted_utc
         else:
             payload['sync_at'] = datetime.now(timezone.utc).replace(tzinfo=None)
+        _normalize_report_mo_number(payload)
         _sanitize_report_fk_hints(payload, db)
         db_report = models.ProductionReport(**payload)
         db.add(db_report)
@@ -1246,6 +1262,7 @@ def sync_report(
             p['sync_at'] = submitted_utc_sync
         else:
             p['sync_at'] = datetime.now(timezone.utc).replace(tzinfo=None)
+        _normalize_report_mo_number(p)
         _sanitize_report_fk_hints(p, db)
         db_report = models.ProductionReport(**p)
         db.add(db_report)
