@@ -155,6 +155,15 @@ gaps as they are found. (`.clinerules`: consult this file before starting a task
   drift over a rolling window, no measurements for a long time, wrong MO, and a
   sample far out of tolerance (wrong rods / wrong station). Design with false-alarm
   control proposed 2026-12-17, waiting for the owner's go.
+  Dry run on Sep-Dec data (`backend/scripts/quality_alert_dryrun.py`, read-only):
+  Cp < 1 against the tolerance is the normal state of M2 (diameter sd ~0.011 on
+  +-0.03), so SPREAD must compare with the machine's usual sd per product, not
+  with the tolerance. Proposed set "E" (drift 0.75 x half-tolerance on 3 samples,
+  sd > 1.8 x usual on 3 samples, FAR and DRIFT once per run, gap > 120 min,
+  20-min warm-up): ~2 alerts per 8 measured hours over Sep-Dec, 25 in December
+  (GAP 8, FAR 6, SPREAD 7, DRIFT 4). The December FAR/DRIFT were real: MO
+  2612/134 has diameter spec 5.62-5.68 while the product is 6.56x120 (likely
+  5.65 typed for 6.56); run 770 got samples of the next MO.
 - ✅ Done 2026-12-17: batch number scanning with the tablet camera (`6d62aef`),
   quality indexes (migration 0035), plausibility checks on reports (build 65).
 
