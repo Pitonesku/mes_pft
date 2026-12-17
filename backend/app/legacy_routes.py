@@ -733,6 +733,8 @@ def create_machine(machine: schemas.MachineBase, db: Session = Depends(get_db)):
         name=machine.name,
         remarks=machine.remarks,
         is_inactive=machine.is_inactive,
+        is_combiner=(machine.is_combiner if machine.is_combiner is not None
+                     else machine.name.strip().lower().startswith("comb")),
     )
     db.add(db_m)
     db.commit()
@@ -747,6 +749,8 @@ def update_machine(old_name: str, machine: schemas.MachineBase, db: Session = De
     db_m.name = machine.name
     db_m.remarks = machine.remarks
     db_m.is_inactive = machine.is_inactive
+    if machine.is_combiner is not None:
+        db_m.is_combiner = machine.is_combiner
     db.commit()
     db.refresh(db_m)
     return db_m

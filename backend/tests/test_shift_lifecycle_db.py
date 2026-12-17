@@ -135,3 +135,44 @@ class ReportLinkTests(DbTestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class CombinerTests(DbTestCase):
+    """A combined filter (base rods in its BoM) runs only on a combiner."""
+
+    def setUp(self):
+        super().setUp()
+        self.m1.is_combiner = False
+        self.m2.is_combiner = True
+        self.db.query(models.ProductionRunComponent).filter(
+            models.ProductionRunComponent.po_id.in_([self.po_a.id, self.po_b.id])).delete(
+            synchronize_session=False)
+        self.db.add(models.ProductionRunComponent(
+            po_id=self.po_a.id, seq=0, category="base_rod", product_name="Base rod test", product_qty=1))
+        self.db.flush()
+
+    def test_combined_mo_refused_on_a_normal_machine(self):
+        with self.assertRaises(lc.LifecycleError) as ctx:
+            lc.start_first_run(self.db, self.make_shift(self.m1), self.po_a)
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertIn("combiner", ctx.exception.detail)
+        self.assertIn(self.m1.name, ctx.exception.detail)
+
+    def test_combined_mo_runs_on_a_combiner(self):
+        run = lc.start_first_run(self.db, self.make_shift(self.m2), self.po_a)
+        self.assertEqual(run.machine_id, self.m2.id)
+
+    def test_switch_to_combined_mo_on_normal_machine_refused(self):
+        s = self.make_shift(self.m1)
+        lc.start_first_run(self.db, s, self.po_b)
+        with self.assertRaises(lc.LifecycleError):
+            lc.switch_mo(self.db, s, self.user.id, self.po_a)
+
+    def test_moving_combined_run_to_normal_machine_refused(self):
+        s = self.make_shift(self.m2)
+        lc.start_first_run(self.db, s, self.po_a)
+        with self.assertRaises(lc.LifecycleError):
+            lc.change_machine(self.db, s, self.user.id, self.m1.id)
+
+    def test_normal_mo_runs_anywhere(self):
+        self.assertEqual(lc.start_first_run(self.db, self.make_shift(self.m1), self.po_b).po_id, self.po_b.id)

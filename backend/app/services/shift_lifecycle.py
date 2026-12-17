@@ -164,6 +164,35 @@ def close_open_runs(
     return runs
 
 
+BASE_ROD_CATEGORY = "base_rod"
+
+
+def is_combined_po(db: Session, po: Optional[models.PurchaseOrder]) -> bool:
+    """A combined filter: base rods (our own rods) are in the MO's BoM."""
+    if po is None:
+        return False
+    return db.query(models.ProductionRunComponent.id).filter(
+        models.ProductionRunComponent.po_id == po.id,
+        models.ProductionRunComponent.category == BASE_ROD_CATEGORY,
+    ).first() is not None
+
+
+def check_machine_for_po(db: Session, machine_id: int, po: Optional[models.PurchaseOrder]) -> None:
+    """Combined filters run only on combiners (owner rule 2026-12-17)."""
+    if not is_combined_po(db, po):
+        return
+    machine = db.get(models.Machine, machine_id)
+    if machine is not None and not machine.is_combiner:
+        combiners = [m.name for m in db.query(models.Machine).filter(
+            models.Machine.is_combiner.is_(True), models.Machine.is_inactive.isnot(True)
+        ).order_by(models.Machine.name)]
+        raise LifecycleError(409, "%s is a combined filter (base rods in its BoM): it runs only on "
+                                  "a combiner%s, not on %s." % (
+                                      po.mo_number,
+                                      " (%s)" % ", ".join(combiners) if combiners else "",
+                                      machine.name))
+
+
 def open_run(
     db: Session,
     shift: models.ShiftSession,
@@ -172,6 +201,7 @@ def open_run(
     started_at: datetime,
     mo_ref: Optional[str] = None,
 ) -> models.ProductionRun:
+    check_machine_for_po(db, machine_id, po)
     run = models.ProductionRun(
         shift_id=shift.id,
         seq=next_seq(db, shift.id),

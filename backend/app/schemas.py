@@ -70,6 +70,9 @@ class MachineBase(BaseModel):
     name: str
     remarks: Optional[str] = None
     is_inactive: bool = False
+    # None = keep the current value (older web builds do not send it); a new
+    # machine named "Combiner ..." is a combiner by default.
+    is_combiner: Optional[bool] = None
 
 class Machine(MachineBase):
     id: int

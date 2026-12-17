@@ -100,6 +100,10 @@ class Machine(Base):
     # in operator analytics. NULL = system default (MES_RATED_RODS_PER_MIN, 4700).
     rated_rods_per_min = Column(Integer, nullable=True)
 
+    # Combiner: makes combined filters (Dual / Triple) from our own base rods.
+    # An MO with base rods in its BoM can only run on a combiner (migration 0038).
+    is_combiner = Column(Boolean, nullable=False, default=False, server_default="false")
+
     
 
 class Shift(Base):
