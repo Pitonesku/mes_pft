@@ -10,7 +10,6 @@ import '../../api_service.dart';
 import '../../widgets/sync_button.dart';
 import 'audit_screen.dart';
 import 'about_screen.dart';
-import '../web/ai_analysis_screen.dart';
 import '../server_config_screen.dart';
 import 'log_viewer_screen.dart';
 import '../../widgets/app_status_banner.dart';
@@ -88,26 +87,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 Icons.inventory,
                 Colors.orange,
                 () => Navigator.push(context, MaterialPageRoute(builder: (c) => const MaterialListScreen())),
-              ),
-            if (isSuper || widget.currentUser.role == UserRole.manager)
-              _buildMenuCard(
-                "AI Analysis",
-                "Ask AI questions about production data",
-                Icons.psychology,
-                Colors.teal,
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (c) => Scaffold(
-                      appBar: AppBar(
-                        title: const Text('AI Analysis'),
-                        backgroundColor: Colors.teal,
-                        foregroundColor: Colors.white,
-                      ),
-                      body: AiAnalysisScreen(currentUser: widget.currentUser),
-                    ),
-                  ),
-                ),
               ),
             _buildMenuCard(
               "My Profile",

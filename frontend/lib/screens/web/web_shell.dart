@@ -18,7 +18,6 @@ import 'machines_shifts_screen.dart';
 import 'settings_screen.dart';
 import '../../theme/theme_mode_button.dart';
 import 'profile_screen.dart';
-import 'ai_analysis_screen.dart';
 import 'analytics_screen.dart';
 import 'quality/quality_management_screen.dart';
 import 'runs_screen.dart';
@@ -37,7 +36,6 @@ enum _Section {
   users,
   machinesShifts,
   settings,
-  aiAnalysis,
   analytics,
   profile,
   bugReports,
@@ -165,7 +163,6 @@ class _WebShellState extends State<WebShell> {
         _Section.users => '#/users',
         _Section.machinesShifts => '#/machines',
         _Section.settings => '#/settings',
-        _Section.aiAnalysis => '#/ai',
         _Section.analytics => '#/analytics',
         _Section.profile => '#/profile',
         _Section.bugReports => '#/bug-reports',
@@ -182,7 +179,6 @@ class _WebShellState extends State<WebShell> {
         '/users' => _Section.users,
         '/machines' => _Section.machinesShifts,
         '/settings' => _Section.settings,
-        '/ai' => _Section.aiAnalysis,
         '/analytics' => _Section.analytics,
         '/profile' => _Section.profile,
         '/bug-reports' => _Section.bugReports,
@@ -194,7 +190,7 @@ class _WebShellState extends State<WebShell> {
   bool get _isSuperAdmin =>
       widget.currentUser.role == UserRole.superAdmin;
 
-  // AI Analysis is visible to superAdmin and manager
+  // Analytics and bug reports: superAdmin and manager
   bool get _canUseAI =>
       widget.currentUser.role == UserRole.superAdmin ||
       widget.currentUser.role == UserRole.manager;
@@ -203,7 +199,6 @@ class _WebShellState extends State<WebShell> {
         _Section.users => _isSuperAdmin,
         _Section.machinesShifts => _isSuperAdmin,
         _Section.settings => _isSuperAdmin,
-        _Section.aiAnalysis => _canUseAI,
         _Section.analytics => _canUseAI,
         _Section.bugReports => _canUseAI,
         _ => true,
@@ -223,7 +218,6 @@ class _WebShellState extends State<WebShell> {
       (_Section.settings, Icons.settings_outlined, Icons.settings, 'Settings'),
     ],
     if (_canUseAI) ...[
-      (_Section.aiAnalysis,   Icons.psychology_outlined,        Icons.psychology,             'AI Analysis'),
       (_Section.analytics,    Icons.insights_outlined,          Icons.insights,               'Operator Analytics'),
       (_Section.bugReports,   Icons.bug_report_outlined,        Icons.bug_report,             'Bug Reports'),
     ],
@@ -242,7 +236,6 @@ class _WebShellState extends State<WebShell> {
     _Section.users          => UsersScreen(currentUser: widget.currentUser),
     _Section.machinesShifts => MachinesShiftsScreen(user: widget.currentUser),
     _Section.settings      => const SettingsScreen(),
-    _Section.aiAnalysis     => AiAnalysisScreen(currentUser: widget.currentUser),
     _Section.analytics      => AnalyticsScreen(user: widget.currentUser),
     _Section.profile        => ProfileScreen(user: widget.currentUser),
   };

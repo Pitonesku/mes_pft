@@ -106,53 +106,5 @@ def init_db():
         print(f"❌ Error: {e}")
 
 
-def ensure_ai_user():
-    """
-    Create (if not exists) a read-only PostgreSQL user for the AI Text-to-SQL agent.
-    Grants SELECT-only permissions on all tables in the public schema.
-    
-    Reads AI_DB_USER and AI_DB_PASSWORD from .env.
-    Idempotent — safe to run on every server startup.
-    """
-    ai_user = os.getenv("AI_DB_USER")
-    ai_password = os.getenv("AI_DB_PASSWORD")
-
-    if not ai_user or not ai_password:
-        print("⚠️  [InitDB] AI_DB_USER or AI_DB_PASSWORD not set — skipping AI read-only user creation.")
-        return
-
-    try:
-        conn = get_conn()
-        conn.autocommit = True  # CREATE USER must run outside a transaction
-        cursor = conn.cursor()
-
-        # Check if the user already exists
-        cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (ai_user,))
-        if cursor.fetchone():
-            print(f"i  [InitDB] PostgreSQL role '{ai_user}' already exists — skipping creation.")
-        else:
-            # Use parameterized query to avoid SQL injection
-            cursor.execute(
-                f'CREATE USER "{ai_user}" WITH PASSWORD %s',
-                (ai_password,),
-            )
-            print(f"✅ [InitDB] PostgreSQL role '{ai_user}' created.")
-
-        # Grant permissions (idempotent — safe to run repeatedly)
-        cursor.execute(f'GRANT CONNECT ON DATABASE "{DB_NAME}" TO "{ai_user}"')
-        cursor.execute(f'GRANT USAGE ON SCHEMA public TO "{ai_user}"')
-        cursor.execute(f'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "{ai_user}"')
-        cursor.execute(
-            f'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO "{ai_user}"'
-        )
-        print(f"✅ [InitDB] Read-only permissions granted to '{ai_user}' on database '{DB_NAME}'.")
-
-        cursor.close()
-        conn.close()
-    except Exception as e:
-        print(f"❌ [InitDB] Failed to create AI read-only user: {e}")
-        # Do NOT raise — this is a non-critical setup step
-
-
 if __name__ == "__main__":
     init_db()

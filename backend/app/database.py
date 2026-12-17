@@ -74,22 +74,3 @@ def get_db():
         db.close()
 
 
-# ---------------------------------------------------------------------------
-# AI Read-Only Session — separate credentials for Text-to-SQL agent safety.
-# The AI user has only SELECT permissions (granted by init_db.py/ensure_ai_user).
-# ---------------------------------------------------------------------------
-AI_DB_USER = os.getenv("AI_DB_USER")
-AI_DB_PASSWORD = os.getenv("AI_DB_PASSWORD")
-if not AI_DB_USER or not AI_DB_PASSWORD:
-    AI_DB_USER = None
-    AI_DB_PASSWORD = None
-    SessionAI = None
-    print("⚠️  [Database] AI read-only DB credentials not set — Text-to-SQL agent disabled.")
-else:
-    AI_SQLALCHEMY_URL = (
-        f"postgresql://{AI_DB_USER}:{AI_DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-    )
-    ai_engine = create_engine(AI_SQLALCHEMY_URL, pool_pre_ping=True, connect_args={"options": "-c timezone=utc"})
-    SessionAI = sessionmaker(autocommit=False, autoflush=False, bind=ai_engine)
-    _masked_ai = AI_DB_USER[:2] + "***" if len(AI_DB_USER) > 2 else "***"
-    print(f"[Database] AI read-only session: postgresql://{_masked_ai}:***@{DB_HOST}:{DB_PORT}/{DB_NAME}")

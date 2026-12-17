@@ -47,12 +47,6 @@ else:
     import admin as admin_module
 
 
-# AI Analysis Router
-if __package__:
-    ai_routes_module = importlib.import_module(f"{__package__}.ai_routes")
-else:
-    import ai_routes as ai_routes_module
-
 # DB Seeding (first-startup admin user + Telegram bot admin)
 if __package__:
     seed_module = importlib.import_module(f"{__package__}.seed")
@@ -63,12 +57,6 @@ if __package__:
 else:
     from seed import seed_initial_admin, seed_telegram_admin, seed_station_ingest, seed_quality_roles
 
-# AI Read-Only DB User creation (idempotent, runs on every startup)
-if __package__:
-    init_db_module = importlib.import_module(f"{__package__}.init_db")
-    ensure_ai_user = init_db_module.ensure_ai_user
-else:
-    from init_db import ensure_ai_user
 # Software version constant (kept in sync with frontend/pubspec.yaml)
 if __package__:
     version_mod = importlib.import_module(f"{__package__}.version")
@@ -255,9 +243,6 @@ async def lifespan(app: FastAPI):
     # 3. Validate Google Drive credentials
     validate_google_drive_at_startup()
 
-    # 3.5. Ensure AI read-only DB user exists for Text-to-SQL agent
-    ensure_ai_user()
-
     # 3.6. Start the station watcher (integrated ingester).
     # Static paths come from .env (fallback); pull-mode station_profiles in the DB
     # are re-read every scan, so the Settings UI is the single source of truth and
@@ -412,9 +397,6 @@ if require_auth_reads.enabled():
 # Setup SQLAdmin
 admin_module.setup_admin(app)
 
-
-# AI Analysis endpoints (/api/ai/analyze, /api/ai/history)
-app.include_router(ai_routes_module.router, prefix="/api")
 
 # Unified v2 API endpoints (/api/v2/...)
 app.include_router(v2_routes_module.router, prefix="/api")

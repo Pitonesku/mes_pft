@@ -294,28 +294,3 @@ class OdooMoRecall(BaseModel):
     mo_ref: Optional[str] = None   # e.g. "WH/MO/00218"
     mo_id: Optional[int] = None    # Odoo mrp.production id (alternative)
 
-
-# --- AI ANALYSIS ---
-class AIAnalysisRequest(BaseModel):
-    question: str
-    session_id: Optional[str] = None   # client-generated session UUID for multi-turn
-    context_days: int = 30             # how many days of DB data to include as context
-    source: Optional[str] = "web"      # 'web' | 'mobile' | 'telegram'
-
-class AIAnalysisResponse(BaseModel):
-    id: int
-    question: str
-    answer: str
-    session_id: Optional[str] = None
-    created_at: datetime
-    model_config = ConfigDict(from_attributes=True)
-
-class AIAnalysisHistoryItem(BaseModel):
-    id: int
-    username: str
-    question: str
-    answer: Optional[str] = None
-    source: Optional[str] = None
-    session_id: Optional[str] = None
-    created_at: datetime
-    model_config = ConfigDict(from_attributes=True)

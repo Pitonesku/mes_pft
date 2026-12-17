@@ -5,8 +5,6 @@ Telegram Bot Handlers — aiogram 3.x Router with FSM-based flows.
 - Admin flow: Settings → User Management → Add / Edit / Delete user / User List
 - User flow: browse active orders, view stats, generate PDFs
 - User flow: browse recent reports, view Digital/PDF options
-- /ai <question> — AI-powered production data analysis (admin or can_use_ai users)
-- /analyze — alias for /ai
 """
 
 import json
@@ -30,14 +28,12 @@ if __package__:
     models = importlib.import_module(f"{__package__}.models")
     database_mod = importlib.import_module(f"{__package__}.database")
 
-    ai_svc = importlib.import_module(f"{__package__}.ai_service")
     report_quality = importlib.import_module(f"{__package__}.services.report_quality")
 else:
     import models
     from database import SessionLocal
     from pdf_generator import PDFReportGenerator
 
-    import ai_service as ai_svc
     from services import report_quality
 
 # Resolve SessionLocal via database module when running as package
@@ -56,12 +52,11 @@ router = Router()
 
 
 # ---------------------------------------------------------------------------
-# FSM — Admin Add-User Flow (TG ID → Role → AI Access → Confirm)
+# FSM — Admin Add-User Flow (TG ID → Role → Confirm)
 # ---------------------------------------------------------------------------
 class AddUserState(StatesGroup):
     waiting_for_tg_id = State()
     waiting_for_role = State()
-    waiting_for_ai_access = State()
     confirm = State()
 
 
@@ -84,10 +79,6 @@ class EditUserState(StatesGroup):
 # ---------------------------------------------------------------------------
 # FSM — AI Chat Mode (direct conversation, no /ai prefix needed)
 # ---------------------------------------------------------------------------
-class AiChatState(StatesGroup):
-    waiting_for_question = State()
-
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -105,30 +96,12 @@ def _can_manage_users(kwargs: dict) -> bool:
     return (kwargs.get("user_role") or "user") == "admin"
 
 
-def _can_use_ai(db_user: dict, kwargs: dict) -> bool:
-    """Check if user is allowed to use the /ai command."""
-    # Superadmin always can
-    tg_id = str(db_user.get("telegram_id", ""))
-    init_tg = os.getenv("INIT_ADMIN_TG_ID", "").strip()
-    if init_tg and tg_id == init_tg:
-        return True
-    # Admin role can
-    if (kwargs.get("user_role") or "user") == "admin":
-        return True
-    # Explicit DB flag
-    return db_user.get("can_use_ai", False) == True
-
-
 def build_main_keyboard(db_user: dict, kwargs: dict) -> InlineKeyboardMarkup:
     """Build the main menu keyboard, role-aware."""
     buttons = [
         [InlineKeyboardButton(text="📦 Orders", callback_data="orders")],
         [InlineKeyboardButton(text="📊 Reports", callback_data="reports")],
     ]
-    if _can_use_ai(db_user, kwargs):
-        buttons.append(
-            [InlineKeyboardButton(text="🤖 AI Analysis", callback_data="ai_menu")]
-        )
     if _can_manage_users(kwargs):
         buttons.append(
             [InlineKeyboardButton(text="⚙️ Settings", callback_data="settings")]
@@ -304,125 +277,6 @@ async def cb_main_menu(callback: CallbackQuery, **kwargs):
 
 
 # ===========================================================================
-# AI ANALYSIS MENU (accessible if can_use_ai or admin)
-# ===========================================================================
-
-_AI_HELP = (
-    "🤖 *Production AI Analyst*\n\n"
-    "Usage: `/ai <your question>`\n\n"
-    "_Example:_ `/ai Which machine had the highest waste last week?`"
-)
-
-_AI_EXAMPLES = [
-    "Which machine had the highest efficiency last month?",
-    "What is the total waste and how does it compare per shift?",
-    "Which operator produced the most boxes this week?",
-    "Show me the completion status of all active purchase orders.",
-    "Are there any concerning trends in production output?",
-]
-
-
-@router.callback_query(F.data == "ai_menu")
-async def cb_ai_menu(callback: CallbackQuery, state: FSMContext, **kwargs):
-    """Enter AI chat mode — user can ask questions directly without /ai prefix."""
-    db_user = kwargs.get("db_user") or {}
-    if not _can_use_ai(db_user, kwargs):
-        await callback.answer("⛔ AI analysis is not available for your account.", show_alert=True)
-        return
-
-    await state.set_state(AiChatState.waiting_for_question)
-
-    text = (
-        "🤖 *AI Chat Mode*\n\n"
-        "Ask anything about production data — no /ai prefix needed.\n"
-        "_Example: Which machine had the highest waste last week?_"
-    )
-
-    await callback.message.edit_text(
-        text,
-        parse_mode="Markdown",
-        reply_markup=InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="🔚 End AI Chat", callback_data="end_ai_chat")],
-            ]
-        ),
-    )
-    await callback.answer()
-
-
-# --- Handle chat messages in AI mode ---
-@router.message(AiChatState.waiting_for_question)
-async def ai_chat_message(message: Message, state: FSMContext, **kwargs):
-    """Process a question typed in AI chat mode."""
-    question = (message.text or "").strip()
-    if not question:
-        await message.answer(
-            "Please type your question about production data.",
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[
-                    [InlineKeyboardButton(text="🔚 End AI Chat", callback_data="end_ai_chat")],
-                ]
-            ),
-        )
-        return
-
-    db_user = kwargs.get("db_user") or {}
-
-    if not _can_use_ai(db_user, kwargs):
-        await message.answer("⛔ AI analysis is not available for your account.")
-        return
-
-    await message.answer("🔍 Analysing production data, please wait…")
-
-    db = SessionLocal()
-    try:
-        db_context = ai_svc.build_db_context(db, days=30)
-        answer = await ai_svc.query_ai(question=question, db_context=db_context)
-
-        log = models.AIAnalysisLog(
-            username=db_user.get("username", f"tg:{message.from_user.id}"),
-            question=question,
-            answer=answer,
-            source="telegram",
-        )
-        db.add(log)
-        db.commit()
-    except Exception as exc:
-        answer = f"❌ Error: {exc}"
-    finally:
-        db.close()
-
-    # Send answer with "End AI Chat" button
-    for i in range(0, len(answer), 4000):
-        chunk = answer[i:i + 4000]
-        if i + 4000 < len(answer):
-            await message.answer(chunk)
-        else:
-            await message.answer(
-                chunk,
-                reply_markup=InlineKeyboardMarkup(
-                    inline_keyboard=[
-                        [InlineKeyboardButton(text="🔚 End AI Chat", callback_data="end_ai_chat")],
-                    ]
-                ),
-            )
-
-
-# --- End AI Chat callback ---
-@router.callback_query(F.data == "end_ai_chat")
-async def cb_end_ai_chat(callback: CallbackQuery, state: FSMContext, **kwargs):
-    """Exit AI chat mode and return to main menu."""
-    await state.clear()
-    db_user = kwargs.get("db_user") or {}
-    greeting = (
-        f"Welcome, {db_user.get('username', 'operator')}!\n\n"
-        "Select action:"
-    )
-    await callback.message.edit_text(greeting, reply_markup=build_main_keyboard(db_user, kwargs))
-    await callback.answer("AI chat ended.")
-
-
-# ===========================================================================
 # ADMIN FLOW — "⚙️ Settings"
 # ===========================================================================
 
@@ -507,12 +361,11 @@ async def cb_user_list(callback: CallbackQuery, **kwargs):
             tg_id = u.telegram_id
             init_tg = os.getenv("INIT_ADMIN_TG_ID", "").strip()
             is_super = bool(init_tg and str(tg_id) == init_tg)
-            ai_mark = "✅" if u.can_use_ai else "❌"
             role_label = "🔧 Admin" if u.tg_role == "admin" else "👤 User"
             lock = " 🔒" if is_super else ""
 
             text_lines.append(
-                f"• *{u.username}*{lock} | TG: `{tg_id}` | {role_label} | AI: {ai_mark}"
+                f"• *{u.username}*{lock} | TG: `{tg_id}` | {role_label}"
             )
             buttons.append(
                 [InlineKeyboardButton(
@@ -565,7 +418,6 @@ async def cb_edit_user(callback: CallbackQuery, **kwargs):
 
         is_super = _is_superadmin(user, kwargs)
         role_label = "🔧 Admin" if user.tg_role == "admin" else "👤 User"
-        ai_label = "✅ Allowed" if user.can_use_ai else "❌ Denied"
         lock_text = " 🔒 Superadmin (cannot be edited)" if is_super else ""
 
         text = (
@@ -573,7 +425,6 @@ async def cb_edit_user(callback: CallbackQuery, **kwargs):
             f"Username: `{user.username}`\n"
             f"Telegram ID: `{user.telegram_id}`\n"
             f"Role: *{role_label}*\n"
-            f"AI Access: *{ai_label}*\n"
             f"{lock_text}\n\n"
             "Select action:"
         )
@@ -583,10 +434,6 @@ async def cb_edit_user(callback: CallbackQuery, **kwargs):
             kb.append([InlineKeyboardButton(
                 text="🔀 Toggle Role (Admin ↔ User)",
                 callback_data=f"togglerole_{user.id}"
-            )])
-            kb.append([InlineKeyboardButton(
-                text="🤖 Toggle AI Access",
-                callback_data=f"toggleai_{user.id}"
             )])
             kb.append([InlineKeyboardButton(
                 text="🗑 Delete User",
@@ -658,45 +505,6 @@ async def cb_toggle_role(callback: CallbackQuery, **kwargs):
         db.close()
 
 
-# --- Toggle AI Access ---
-@router.callback_query(F.data.startswith("toggleai_"))
-async def cb_toggle_ai(callback: CallbackQuery, **kwargs):
-    """Toggle a user's can_use_ai flag."""
-    if not _can_manage_users(kwargs):
-        await callback.answer("Access denied.", show_alert=True)
-        return
-
-    try:
-        user_id = int(callback.data.split("_", 1)[1])
-    except (ValueError, IndexError):
-        await callback.answer("Invalid user ID")
-        return
-
-    db = SessionLocal()
-    try:
-        user = db.query(models.User).filter(
-            models.User.id == user_id,
-            models.User.telegram_id.isnot(None),
-        ).first()
-
-        if not user:
-            await callback.answer("User not found")
-            return
-
-        if _is_superadmin(user, kwargs):
-            await callback.answer("Cannot edit superadmin.", show_alert=True)
-            return
-
-        user.can_use_ai = not user.can_use_ai
-        db.commit()
-
-        label = "Allowed" if user.can_use_ai else "Denied"
-        await callback.answer(f"AI access: {label}")
-        await cb_edit_user(callback, **kwargs)
-    finally:
-        db.close()
-
-
 # ===========================================================================
 # ADMIN FLOW — "➕ Add User"
 # ===========================================================================
@@ -757,49 +565,18 @@ async def fsm_tg_id_received(message: Message, state: FSMContext):
 
 @router.callback_query(AddUserState.waiting_for_role, F.data.in_({"role_user", "role_admin"}))
 async def fsm_role_selected(callback: CallbackQuery, state: FSMContext):
-    """Role selected — ask for AI access."""
-    role_raw = callback.data  # "role_user" or "role_admin"
-    role_value = "user" if role_raw == "role_user" else "admin"
-
+    """Role selected — show confirmation."""
+    role_value = "user" if callback.data == "role_user" else "admin"
     await state.update_data(new_role=role_value)
-
-    await callback.message.edit_text(
-        f"Role set to *{'User' if role_value == 'user' else 'Admin'}*\n\n"
-        "Allow this user to use AI analysis (/ai command)?",
-        parse_mode="Markdown",
-        reply_markup=InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="✅ Allow AI", callback_data="ai_yes")],
-                [InlineKeyboardButton(text="❌ Deny AI", callback_data="ai_no")],
-                [InlineKeyboardButton(text="Cancel", callback_data="user_mgmt")],
-            ]
-        ),
-    )
-    await state.set_state(AddUserState.waiting_for_ai_access)
-    await callback.answer()
-
-
-@router.callback_query(AddUserState.waiting_for_ai_access, F.data.in_({"ai_yes", "ai_no"}))
-async def fsm_ai_access_selected(callback: CallbackQuery, state: FSMContext):
-    """AI access selected — show confirmation."""
-    ai_allowed = callback.data == "ai_yes"
-    await state.update_data(new_ai_access=ai_allowed)
 
     data = await state.get_data()
     tg_id = data.get("new_tg_id")
-    role_value = data.get("new_role", "user")
     role_label = "Admin" if role_value == "admin" else "User"
-    ai_label = "✅ Allowed" if ai_allowed else "❌ Denied"
-
-    confirm_text = (
+    await callback.message.edit_text(
         "*Confirm new user*\n\n"
         f"Telegram ID: `{tg_id}`\n"
-        f"Role: *{role_label}*\n"
-        f"AI Access: *{ai_label}*\n\n"
-        "Confirm creation?"
-    )
-    await callback.message.edit_text(
-        confirm_text,
+        f"Role: *{role_label}*\n\n"
+        "Confirm creation?",
         parse_mode="Markdown",
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[
@@ -818,7 +595,6 @@ async def fsm_confirm_add(callback: CallbackQuery, state: FSMContext):
     fsm_data = await state.get_data()
     tg_id = fsm_data.get("new_tg_id")
     role_value = fsm_data.get("new_role", "user")
-    ai_access = fsm_data.get("new_ai_access", False)
 
     db = SessionLocal()
     try:
@@ -854,7 +630,7 @@ async def fsm_confirm_add(callback: CallbackQuery, state: FSMContext):
             password_hash="",  # Bot users don't have passwords
             telegram_id=tg_id,
             tg_role=role_value,
-            can_use_ai=ai_access,
+            can_use_ai=False,
             is_inactive=False,
         )
         db.add(new_user)
@@ -862,13 +638,11 @@ async def fsm_confirm_add(callback: CallbackQuery, state: FSMContext):
         db.refresh(new_user)
 
         role_label = "Admin" if role_value == "admin" else "User"
-        ai_label = "✅ Allowed" if ai_access else "❌ Denied"
         await callback.message.edit_text(
             f"*User created successfully!*\n\n"
             f"Telegram ID: `{tg_id}`\n"
             f"System name: `{username}`\n"
             f"Role: *{role_label}*\n"
-            f"AI Access: *{ai_label}*\n\n"
             f"The user can start using the bot by sending /start",
             parse_mode="Markdown",
             reply_markup=InlineKeyboardMarkup(
@@ -1780,56 +1554,3 @@ async def cb_generate_pdf(callback: CallbackQuery, bot: Bot):
         await callback.message.answer(f"Error generating PDF: {str(e)}")
     finally:
         db.close()
-
-
-# ===========================================================================
-# /ai COMMAND — AI-powered production data analysis
-# ===========================================================================
-
-@router.message(Command("ai"))
-async def cmd_ai(message: Message, **kwargs):
-    """Answer a natural-language question about production data using AI.
-    Allowed if tg_role='admin' OR can_use_ai=True OR is superadmin."""
-    db_user = kwargs.get("db_user") or {}
-
-    if not _can_use_ai(db_user, kwargs):
-        await message.answer("⛔ AI analysis is not available for your account.\n"
-                             "Contact an administrator to enable AI access.")
-        return
-
-    text = message.text or ""
-    parts = text.split(maxsplit=1)
-    if len(parts) < 2 or not parts[1].strip():
-        await message.answer(_AI_HELP, parse_mode="Markdown")
-        return
-
-    question = parts[1].strip()
-
-    await message.answer("🔍 Analysing production data, please wait…")
-
-    db = SessionLocal()
-    try:
-        db_context = ai_svc.build_db_context(db, days=30)
-        answer = await ai_svc.query_ai(question=question, db_context=db_context)
-
-        log = models.AIAnalysisLog(
-            username=db_user.get("username", f"tg:{message.from_user.id}"),
-            question=question,
-            answer=answer,
-            source="telegram",
-        )
-        db.add(log)
-        db.commit()
-    except Exception as exc:
-        answer = f"❌ Error: {exc}"
-    finally:
-        db.close()
-
-    for i in range(0, len(answer), 4000):
-        await message.answer(answer[i:i + 4000])
-
-
-@router.message(Command("analyze"))
-async def cmd_analyze(message: Message, **kwargs):
-    """Alias for /ai."""
-    await cmd_ai(message, **kwargs)

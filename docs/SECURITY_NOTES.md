@@ -6,7 +6,7 @@ to it. See also `AUTHENTICATION.md` for the auth implementation.
 ## Current posture (implemented & hardened)
 
 - **Token-based authentication** (`AUTHENTICATION.md`): `POST /api/auth/login`
-  issues HMAC-SHA256-signed bearer tokens; report-submission, admin, AI and Odoo
+  issues HMAC-SHA256-signed bearer tokens; report-submission, admin and Odoo
   admin endpoints require `Authorization: Bearer <token>`. The legacy spoofable
   `X-User-Id` mechanism has been removed.
 - **bcrypt-only password verification** (`app/password_utils.py`): plain-text and
@@ -19,8 +19,8 @@ to it. See also `AUTHENTICATION.md` for the auth implementation.
 - **Odoo webhooks** (`mo-event`, `mo-recall`) are HMAC-verified against
   `ODOO_WEBHOOK_SECRET`; enabling `ODOO_WEBHOOK_REQUIRE_TIMESTAMP` additionally
   rejects unsigned/old timestamps (recommended once the addon is upgraded).
-- **AI Text-to-SQL agent** runs with a separate SELECT-only database user
-  (`AI_DB_USER`/`AI_DB_PASSWORD`, created by `init_db.ensure_ai_user`).
+- **AI analysis was removed (2026-12-17).** The server no longer creates or uses the
+  read-only `ai_analyst` PostgreSQL role; existing installations may drop it.
 - **CORS** is an explicit allowlist (`CORS_ALLOWED_ORIGINS` + localhost + public
   base URL) with `allow_credentials=False`.
 - **Production hardening** (`ENV=production`): missing/placeholder `SECRET_KEY`
