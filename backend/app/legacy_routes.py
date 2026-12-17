@@ -16,7 +16,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -907,6 +907,18 @@ async def upload_pdf_report(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error uploading PDF: {str(e)}")
 
+def _apply_report_checks(db, db_report) -> None:
+    """Store the soft plausibility warnings on the report (never blocks a save)."""
+    try:
+        from app.services import report_checks
+        checks = report_checks.check_report(db, report_checks.report_to_values(db_report))
+        db_report.plausibility_checks = json.dumps(checks) if checks else None
+        if not checks:
+            db_report.checks_acknowledged = None
+    except Exception as exc:  # noqa: BLE001 - checks are advisory
+        print(f"[Report] plausibility checks failed for {getattr(db_report, 'id', '?')}: {exc}")
+
+
 def _normalize_report_mo_number(p: dict) -> None:
     """Resolve the report's MO number from the tablet payload.
 
@@ -916,6 +928,7 @@ def _normalize_report_mo_number(p: dict) -> None:
     ``mo_number=None`` (since migration 0030, 2026-11-02), so the report lost
     its MO, was not linked to its run, and the manager had to retype it.
     """
+    p.pop("plausibility_checks", None)  # always computed by the server
     legacy = p.pop("po_number", None)
     mo = p.get("mo_number") or legacy
     mo = str(mo).strip() if mo is not None else ""
@@ -935,6 +948,19 @@ def _sanitize_report_fk_hints(p: dict, db: Session) -> None:
     if p.get("parent_report_id"):
         if db.get(models.ProductionReport, p["parent_report_id"]) is None:
             p["parent_report_id"] = None
+
+
+@router.post("/api/reports/check")
+def check_report_values(
+    payload: dict = Body(...),
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Plausibility warnings for a report BEFORE it is sent (tablet preview).
+
+    Same rules as the ones stored on the saved report; never blocks anything."""
+    from app.services import report_checks
+    return {"checks": report_checks.check_report(db, dict(payload or {}))}
 
 
 # --- 4. REPORT SUBMISSION (with Telegram bot) ---
@@ -1049,6 +1075,7 @@ def create_report(
         db.add(db_report)
         db.flush()  # Get the report ID before commit
         shift_lifecycle_svc_link(db, db_report)
+        _apply_report_checks(db, db_report)
 
         # --- IMPORTANT: update the ABSOLUTE report counter from the DB ---
         remaining_qty = 0
@@ -1268,6 +1295,7 @@ def sync_report(
         db.add(db_report)
         db.flush()
         shift_lifecycle_svc_link(db, db_report)
+        _apply_report_checks(db, db_report)
 
         # 2. Update PO produced_qty (excluding soft-deleted)
         # Lock the PO row first to serialize concurrent submissions for the same PO.
@@ -1637,6 +1665,7 @@ def update_report(
         db_report.verification_status = "pending"
         db_report.verified_by = None
         db_report.verified_at = None
+        _apply_report_checks(db, db_report)
 
     db.commit()
     db.refresh(db_report)

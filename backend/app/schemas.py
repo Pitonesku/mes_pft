@@ -138,6 +138,9 @@ class ReportBase(BaseModel):
     
     # Client-generated idempotency key (UUID) to prevent duplicate submissions
     client_report_id: Optional[str] = None
+    # Plausibility warnings (server-computed JSON) and operator confirmation.
+    plausibility_checks: Optional[str] = None
+    checks_acknowledged: Optional[bool] = None
 
     # One report per MO run: the tablet sends the active shift/run ids. Both are
     # optional (old APKs) and are validated / completed server-side.

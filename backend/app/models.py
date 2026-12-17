@@ -264,6 +264,10 @@ class ProductionReport(Base):
     weight = Column(Float, default=0.0)
     
     lot_number = Column(String, nullable=True, default="")
+    # Soft plausibility warnings (JSON [{code, message}]) and whether the
+    # operator confirmed them on the tablet (migration 0034).
+    plausibility_checks = Column(Text, nullable=True)
+    checks_acknowledged = Column(Boolean, nullable=True)
     machine_counter = Column(BigInteger, default=0)
     produced_rods = Column(BigInteger, default=0)
     machine_efficiency = Column(Float, default=0.0)
