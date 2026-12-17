@@ -174,5 +174,19 @@ class CombinerTests(DbTestCase):
         with self.assertRaises(lc.LifecycleError):
             lc.change_machine(self.db, s, self.user.id, self.m1.id)
 
-    def test_normal_mo_runs_anywhere(self):
+    def test_normal_mo_runs_on_a_rod_maker(self):
         self.assertEqual(lc.start_first_run(self.db, self.make_shift(self.m1), self.po_b).po_id, self.po_b.id)
+
+    def test_normal_mo_refused_on_a_combiner(self):
+        with self.assertRaises(lc.LifecycleError) as ctx:
+            lc.start_first_run(self.db, self.make_shift(self.m2), self.po_b)
+        self.assertIn("makes only combined filters", ctx.exception.detail)
+
+    def test_switch_to_normal_mo_on_combiner_refused(self):
+        s = self.make_shift(self.m2)
+        lc.start_first_run(self.db, s, self.po_a)
+        with self.assertRaises(lc.LifecycleError):
+            lc.switch_mo(self.db, s, self.user.id, self.po_b)
+
+    def test_run_without_mo_allowed_on_a_combiner(self):
+        self.assertIsNone(lc.start_first_run(self.db, self.make_shift(self.m2), None).po_id)

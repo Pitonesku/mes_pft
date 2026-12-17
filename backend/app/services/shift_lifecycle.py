@@ -177,20 +177,31 @@ def is_combined_po(db: Session, po: Optional[models.PurchaseOrder]) -> bool:
     ).first() is not None
 
 
+def _machine_names(db: Session, combiner: bool) -> str:
+    names = [m.name for m in db.query(models.Machine).filter(
+        models.Machine.is_combiner.is_(combiner), models.Machine.is_inactive.isnot(True)
+    ).order_by(models.Machine.name)]
+    return " (%s)" % ", ".join(names) if names else ""
+
+
 def check_machine_for_po(db: Session, machine_id: int, po: Optional[models.PurchaseOrder]) -> None:
-    """Combined filters run only on combiners (owner rule 2026-12-17)."""
-    if not is_combined_po(db, po):
+    """Owner rule 2026-12-17: a combiner makes only combined filters (from base
+    rods), a rod maker (M1, M2) only plain rods from tow. A run without an MO
+    is allowed anywhere."""
+    if po is None:
         return
     machine = db.get(models.Machine, machine_id)
-    if machine is not None and not machine.is_combiner:
-        combiners = [m.name for m in db.query(models.Machine).filter(
-            models.Machine.is_combiner.is_(True), models.Machine.is_inactive.isnot(True)
-        ).order_by(models.Machine.name)]
+    if machine is None:
+        return
+    combined = is_combined_po(db, po)
+    if combined and not machine.is_combiner:
         raise LifecycleError(409, "%s is a combined filter (base rods in its BoM): it runs only on "
                                   "a combiner%s, not on %s." % (
-                                      po.mo_number,
-                                      " (%s)" % ", ".join(combiners) if combiners else "",
-                                      machine.name))
+                                      po.mo_number, _machine_names(db, True), machine.name))
+    if not combined and machine.is_combiner:
+        raise LifecycleError(409, "%s is not a combined filter (no base rods in its BoM): %s is a "
+                                  "combiner and makes only combined filters. Use a rod maker%s." % (
+                                      po.mo_number, machine.name, _machine_names(db, False)))
 
 
 def open_run(
