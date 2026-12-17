@@ -166,6 +166,24 @@ class ApiService {
     }
   }
 
+  /// Re-runs the plausibility checks on a saved report's current values
+  /// (before Approve). Null when the server cannot be reached.
+  static Future<List<String>?> getReportChecks(int reportId) async {
+    try {
+      final response = await _httpClient
+          .get(Uri.parse('$effectiveBaseUrl/reports/$reportId/checks'), headers: _authHeaders())
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      return [
+        for (final c in (body is Map ? body['checks'] as List? : null) ?? const [])
+          if (c is Map && c['message'] != null) c['message'].toString(),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<int?> submitProductionReport(
     Map<String, dynamic> reportData,
   ) async {

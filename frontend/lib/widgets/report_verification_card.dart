@@ -76,6 +76,38 @@ class ReportVerificationCard extends StatefulWidget {
 class _ReportVerificationCardState extends State<ReportVerificationCard> {
   bool _busy = false;
 
+  /// Re-checks the report's CURRENT values (it may have been edited since it
+  /// was sent) and asks before approving when something looks wrong.
+  Future<bool> _confirmChecksBeforeApprove(int id) async {
+    final messages = await ApiService.getReportChecks(id) ?? reportCheckMessages(widget.report);
+    if (messages.isEmpty || !mounted) return true;
+    final go = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.warning_amber_rounded, color: Colors.amber.shade700, size: 40),
+        title: const Text('Check before approving'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final m in messages)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('•  '),
+                  Expanded(child: Text(m)),
+                ]),
+              ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('APPROVE ANYWAY')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('BACK TO REPORT')),
+        ],
+      ),
+    );
+    return go == true;
+  }
+
   Future<void> _act(String action) async {
     final rawId = widget.report['id'];
     if (rawId == null) return;
@@ -83,6 +115,10 @@ class _ReportVerificationCardState extends State<ReportVerificationCard> {
     if (id == null) return;
 
     setState(() => _busy = true);
+    if (action == 'approve' && !await _confirmChecksBeforeApprove(id)) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
     final result = await ApiService.verifyReport(id, action);
     if (!mounted) return;
     setState(() => _busy = false);

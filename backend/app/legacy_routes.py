@@ -1748,6 +1748,23 @@ def _attach_production_report_async(report_id: int) -> None:
         print(f"[Odoo] production-report attach failed for report {report_id}: {exc}")
 
 
+@router.get("/api/reports/{report_id}/checks")
+def report_checks_now(
+    report_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Re-run the plausibility checks on the report's CURRENT values (before
+    Approve) and store the result. Returns {checks, checks_acknowledged}."""
+    db_report = db.get(models.ProductionReport, report_id)
+    if not db_report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    _apply_report_checks(db, db_report)
+    db.commit()
+    checks = json.loads(db_report.plausibility_checks) if db_report.plausibility_checks else []
+    return {"checks": checks, "checks_acknowledged": bool(db_report.checks_acknowledged)}
+
+
 @router.post("/api/reports/{report_id}/verify")
 def verify_report(
     report_id: int,
@@ -1784,6 +1801,9 @@ def verify_report(
     if action not in ("approve", "reject"):
         raise HTTPException(status_code=400, detail="action must be 'approve' or 'reject'")
 
+    # Re-check the values at approval time: the report may have been edited
+    # since it was saved (the client asks the user first via GET .../checks).
+    _apply_report_checks(db, db_report)
     db_report.verification_status = "approved" if action == "approve" else "rejected"
     db_report.verified_by = current_user.username
     db_report.verified_at = datetime.utcnow()

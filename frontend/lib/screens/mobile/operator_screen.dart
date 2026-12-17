@@ -994,6 +994,11 @@ class _ReportPageState extends State<ReportPage> {
     );
     if (choice == null || choice == 'cancel') return;
     if (choice == 'submit') {
+      // Same plausibility review as the normal Submit button.
+      if (_formKey.currentState?.validate() == true &&
+          !await _reviewPlausibilityChecks()) {
+        return;
+      }
       await _submitReport(closeShiftOverride: true);
       return;
     }
@@ -2056,7 +2061,7 @@ class _ReportPageState extends State<ReportPage> {
                   ]),
                 ),
               const SizedBox(height: 4),
-              Text('If the values are correct, you can send the report. '
+              Text('If the values are correct, skip and continue. '
                   'The manager will see these notes.',
                   style: TextStyle(fontSize: 13, color: context.textMuted)),
             ],
@@ -2065,11 +2070,11 @@ class _ReportPageState extends State<ReportPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('VALUES ARE CORRECT'),
+            child: const Text('SKIP & CONTINUE'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('FIX'),
+            child: const Text('BACK TO EDIT'),
           ),
         ],
       ),
