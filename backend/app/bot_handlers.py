@@ -258,6 +258,243 @@ async def cmd_start(message: Message, **kwargs):
     )
     keyboard = build_main_keyboard(db_user, kwargs)
     await message.answer(greeting, reply_markup=keyboard)
+    from app.services import manager_digest as md
+    db = SessionLocal()
+    try:
+        recipient = bool(db_user.get("id")) and md.is_recipient(db, db_user["id"])
+    finally:
+        db.close()
+    if recipient:
+        await _send_digest(message, db_user["id"])
+
+
+# ===========================================================================
+# MANAGER REMINDER (services/manager_digest)
+# ===========================================================================
+class TaskReplyState(StatesGroup):
+    waiting_for_answer = State()
+
+
+def _markup(rows) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t, callback_data=d) for t, d in row] for row in rows])
+
+
+async def _send_digest(target: Message, user_id: int, title: str = "📋 Open items") -> None:
+    from app.services import manager_digest as md
+    db = SessionLocal()
+    try:
+        items, fixed = md.check_for(db, user_id)
+        text, rows = md.render(items, fixed, title=title), md.keyboard(items)
+    finally:
+        db.close()
+    await target.answer(text, reply_markup=_markup(rows))
+
+
+def _admin_chat_id() -> str:
+    return os.getenv("INIT_ADMIN_TG_ID", "").strip()
+
+
+@router.callback_query(F.data == "mgr_recheck")
+async def cb_mgr_recheck(callback: CallbackQuery, **kwargs):
+    db_user = kwargs.get("db_user") or {}
+    await callback.answer("Checking…")
+    await _send_digest(callback.message, db_user.get("id"), title="📋 Still open")
+
+
+@router.callback_query(F.data.startswith("mgr_reply_"))
+async def cb_mgr_reply(callback: CallbackQuery, state: FSMContext, **kwargs):
+    task_id = int(callback.data.rsplit("_", 1)[1])
+    await state.set_state(TaskReplyState.waiting_for_answer)
+    await state.update_data(task_id=task_id)
+    await callback.answer()
+    await callback.message.answer(f"Write your answer to task #{task_id} in one message:")
+
+
+@router.message(TaskReplyState.waiting_for_answer)
+async def msg_task_answer(message: Message, state: FSMContext, **kwargs):
+    from app.services import manager_digest as md
+    data = await state.get_data()
+    await state.clear()
+    db_user = kwargs.get("db_user") or {}
+    db = SessionLocal()
+    try:
+        task = md.answer_task(db, int(data.get("task_id") or 0), db_user.get("id"), message.text or "")
+        task_text = task.text if task else None
+    finally:
+        db.close()
+    if task is None:
+        await message.answer("This task is not open for you anymore.")
+        return
+    await message.answer(f"✅ Thank you, your answer to task #{task.id} was sent to Maximus.")
+    admin = _admin_chat_id()
+    if admin:
+        await message.bot.send_message(
+            admin,
+            f"✍️ {db_user.get('username')} answered task #{task.id}:\n\n"
+            f"Task: {task_text}\n\nAnswer: {message.text}",
+            reply_markup=_markup([[("✅ Close", f"mgr_close_{task.id}"), ("↩️ Reopen", f"mgr_reopen_{task.id}")]]))
+
+
+@router.callback_query(F.data.startswith("mgr_close_") | F.data.startswith("mgr_reopen_"))
+async def cb_mgr_close(callback: CallbackQuery, **kwargs):
+    if not _can_manage_users(kwargs):
+        await callback.answer("Admins only.", show_alert=True)
+        return
+    from app.services import manager_digest as md
+    reopen = callback.data.startswith("mgr_reopen_")
+    task_id = int(callback.data.rsplit("_", 1)[1])
+    db = SessionLocal()
+    try:
+        task = md.close_task(db, task_id, reopen=reopen)
+        assignee = db.get(models.User, task.assignee_id) if task else None
+        chat = str(assignee.telegram_id) if assignee and assignee.telegram_id else None
+    finally:
+        db.close()
+    if task is None:
+        await callback.answer("Task not found.", show_alert=True)
+        return
+    await callback.answer("Reopened" if reopen else "Closed")
+    await callback.message.answer(f"Task #{task_id} {'reopened' if reopen else 'closed'}.")
+    if chat:
+        note = (f"↩️ Maximus reopened task #{task_id}: please check it again and reply."
+                if reopen else f"✅ Task #{task_id} was closed by Maximus. Thank you.")
+        rows = [[(f"✍️ Reply to task #{task_id}", f"mgr_reply_{task_id}")]] if reopen else None
+        await callback.bot.send_message(chat, note, reply_markup=_markup(rows) if rows else None)
+
+
+@router.message(Command("notify_add"))
+async def cmd_notify_add(message: Message, **kwargs):
+    """/notify_add <telegram id or username> - add a recipient of the morning reminder."""
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import manager_digest as md
+    parts = (message.text or "").split()
+    if len(parts) < 2:
+        await message.answer("Usage: /notify_add <telegram id or MES username>")
+        return
+    db = SessionLocal()
+    try:
+        user = md.find_user(db, parts[1])
+        if user is None or not user.telegram_id:
+            await message.answer("User not found, or the user has no Telegram ID in MES.")
+            return
+        rec = md.get_settings(db)["recipients"]
+        if user.id not in rec:
+            rec.append(user.id)
+        settings = md.save_settings(db, recipients=rec)
+        name = user.username
+    finally:
+        db.close()
+    await message.answer(f"✅ {name} gets the morning reminder at {settings['hour']}:00 (and on /start).")
+
+
+@router.message(Command("notify_remove"))
+async def cmd_notify_remove(message: Message, **kwargs):
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import manager_digest as md
+    parts = (message.text or "").split()
+    db = SessionLocal()
+    try:
+        user = md.find_user(db, parts[1]) if len(parts) > 1 else None
+        if user is None:
+            await message.answer("Usage: /notify_remove <telegram id or MES username>")
+            return
+        md.save_settings(db, recipients=[u for u in md.get_settings(db)["recipients"] if u != user.id])
+        name = user.username
+    finally:
+        db.close()
+    await message.answer(f"Removed {name} from the morning reminder.")
+
+
+@router.message(Command("notify_list"))
+async def cmd_notify_list(message: Message, **kwargs):
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import manager_digest as md
+    db = SessionLocal()
+    try:
+        s = md.get_settings(db)
+        names = [db.get(models.User, u).username for u in s["recipients"] if db.get(models.User, u)]
+        open_tasks = db.query(models.ManagerTask).filter(models.ManagerTask.status != "closed").all()
+        tasks = [f"#{t.id} [{t.status}] {db.get(models.User, t.assignee_id).username}: {t.text[:80]}"
+                 for t in open_tasks]
+    finally:
+        db.close()
+    await message.answer(
+        f"Morning reminder at {s['hour']}:00 to: {', '.join(names) or 'nobody'}\n"
+        f"Copy to you: {'yes' if s.get('cc_admin') else 'no'}\n\nOpen tasks:\n" + ("\n".join(tasks) or "none")
+        + "\n\nCommands: /notify_add, /notify_remove, /notify_list, /task <user> <text>, /digest, /digest_hour <0-23>")
+
+
+@router.message(Command("task"))
+async def cmd_task(message: Message, **kwargs):
+    """/task <username or telegram id> <text> - give a manager a task (answered in the bot)."""
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import manager_digest as md
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 3:
+        await message.answer("Usage: /task <MES username or telegram id> <text of the task>")
+        return
+    db_user = kwargs.get("db_user") or {}
+    db = SessionLocal()
+    try:
+        user = md.find_user(db, parts[1])
+        if user is None:
+            await message.answer("User not found.")
+            return
+        task = md.add_task(db, user, parts[2], db_user.get("id"))
+        chat = str(user.telegram_id) if user.telegram_id else None
+        task_id, name = task.id, user.username
+    finally:
+        db.close()
+    await message.answer(f"✅ Task #{task_id} created for {name}.")
+    if chat:
+        try:
+            await message.bot.send_message(
+                chat, f"📝 New task from Maximus (#{task_id}):\n\n{parts[2]}",
+                reply_markup=_markup([[(f"✍️ Reply to task #{task_id}", f"mgr_reply_{task_id}")]]))
+        except Exception as exc:  # noqa: BLE001 - user has not pressed Start yet
+            await message.answer(f"(Not delivered now: {exc}. It will show on their /start and in the morning reminder.)")
+
+
+@router.message(Command("digest"))
+async def cmd_digest(message: Message, **kwargs):
+    """Admin preview: every open item (all managers' tasks included)."""
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import manager_digest as md
+    db = SessionLocal()
+    try:
+        text = md.render(md.collect(db), title="📋 All open items")
+    finally:
+        db.close()
+    await message.answer(text)
+
+
+@router.message(Command("digest_hour"))
+async def cmd_digest_hour(message: Message, **kwargs):
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import manager_digest as md
+    parts = (message.text or "").split()
+    if len(parts) < 2 or not parts[1].isdigit() or not 0 <= int(parts[1]) <= 23:
+        await message.answer("Usage: /digest_hour <0-23>")
+        return
+    db = SessionLocal()
+    try:
+        md.save_settings(db, hour=int(parts[1]))
+    finally:
+        db.close()
+    await message.answer(f"Morning reminder time set to {int(parts[1])}:00.")
 
 
 # ===========================================================================

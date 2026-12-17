@@ -423,7 +423,28 @@ def quality_alert_worker():
         time.sleep(120)
 
 
+def manager_digest_worker():
+    """Morning reminder to managers (services/manager_digest): once a day after
+    the configured hour, only to recipients added with /notify_add."""
+    from app.services import manager_digest
+
+    time.sleep(90)
+    while True:
+        db = SessionLocal()
+        try:
+            sent = manager_digest.daily(db)
+            if sent:
+                print(f"[Digest] manager reminder sent to {sent} recipient(s)")
+        except Exception as e:
+            db.rollback()
+            print(f"[Digest] error: {e}")
+        finally:
+            db.close()
+        time.sleep(300)
+
+
 WORKER_THREADS = (
+    manager_digest_worker,
     quality_alert_worker,
     telegram_worker,
     telegram_outbox_worker,

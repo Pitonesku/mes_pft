@@ -538,6 +538,20 @@ class QualityAlert(Base):
     last_error = Column(Text, nullable=True)
 
 
+class ManagerTask(Base):
+    """A task the admin gave a manager in the bot (migration 0037)."""
+    __tablename__ = "manager_tasks"
+    id = Column(BigInteger, primary_key=True)
+    assignee_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    text = Column(Text, nullable=False)
+    status = Column(String(10), nullable=False, default="open")   # open | answered | closed
+    answer = Column(Text, nullable=True)
+    answered_at = Column(DateTime(timezone=True), nullable=True)
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class SystemSetting(Base):
     """Small key-value store for system toggles (e.g. Odoo integration mode)."""
     __tablename__ = "system_settings"
