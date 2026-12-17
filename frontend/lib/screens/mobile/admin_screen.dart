@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import '../../models.dart';
 import '../../app_state.dart';
 import 'operator_screen.dart';
@@ -185,7 +186,7 @@ class _POListScreenState extends State<POListScreen> {
         itemBuilder: (context, index) {
           final po = AppData.activePOs[index];
           return Card(
-            color: po.isHidden ? Colors.grey[200] : Colors.white,
+            color: po.isHidden ? context.fillDisabled : context.panel,
             margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -245,7 +246,7 @@ class _POListScreenState extends State<POListScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _qtyItem("Target", po.targetQty, Colors.black),
+                      _qtyItem("Target", po.targetQty, context.textStrong),
                       _qtyItem("Produced", po.producedQty, Colors.green),
                       _qtyItem("Remaining", po.remainingQty, Colors.red),
                     ],
@@ -604,7 +605,7 @@ class _MaterialListScreenState extends State<MaterialListScreen> {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(padding: const EdgeInsets.only(top: 16, bottom: 8), child: Text(cat.name.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange))),
             ...items.map((mat) => Card(
-              color: mat.isHidden ? Colors.grey[200] : Colors.white,
+              color: mat.isHidden ? context.fillDisabled : context.panel,
               child: ListTile(
                 title: Text(mat.type, style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text("Batch: ${mat.batch ?? 'N/A'}"),

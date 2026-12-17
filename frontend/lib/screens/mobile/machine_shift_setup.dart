@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import '../../models.dart';
 import '../../app_state.dart';
 
@@ -38,7 +39,7 @@ class _MachineShiftSetupScreenState extends State<MachineShiftSetupScreen> {
         itemBuilder: (ctx, i) {
           final m = AppData.machines[i];
           return Card(
-            color: m.isInactive ? Colors.grey[200] : Colors.white,
+            color: m.isInactive ? context.fillDisabled : context.panel,
             child: ListTile(
               title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(m.remarks),

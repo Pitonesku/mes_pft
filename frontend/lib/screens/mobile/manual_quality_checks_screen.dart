@@ -3,6 +3,7 @@
 // check) come from the SERVER's open run of the shift, so they follow an MO / machine
 // change; the cached ShiftContext is only used to find the shift id.
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import '../../api_service.dart';
 import '../../shift_context.dart';
 import '../../dead_man_switch.dart';
@@ -339,11 +340,11 @@ class _ManualQualityChecksScreenState extends State<ManualQualityChecksScreen> {
     final machine = _machineName(run?['machine_id'] ?? _ctx?.machineId);
     final mo = run?['mo_ref'] ?? _ctx?.moRef ?? 'no MO';
     return Card(
-      color: Colors.deepPurple.shade50,
+      color: context.tint(Colors.deepPurple),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          const Icon(Icons.precision_manufacturing, color: Colors.deepPurple),
+          Icon(Icons.precision_manufacturing, color: context.accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text('$machine  •  MO $mo  •  ${_ctx?.shiftName ?? ''}',
@@ -432,10 +433,10 @@ class _ManualQualityChecksScreenState extends State<ManualQualityChecksScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text(_triAutoText(),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: Colors.deepPurple)),
+                    color: context.accent)),
           ],
           const SizedBox(height: 16),
           const Text('Triacetin (manual fallback)',
@@ -474,10 +475,10 @@ class _ManualQualityChecksScreenState extends State<ManualQualityChecksScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text('Triacetin: ${_triacetinPct()!.toStringAsFixed(2)} %',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple)),
+                      color: context.accent)),
             ),
         ],
         const SizedBox(height: 12),
@@ -519,7 +520,7 @@ class _ManualQualityChecksScreenState extends State<ManualQualityChecksScreen> {
         widgets.add(Container(
           margin: const EdgeInsets.only(top: 12, bottom: 4),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          color: current ? Colors.deepPurple.shade100 : Colors.grey.shade200,
+          color: current ? context.tint(Colors.deepPurple, strong: true) : context.fillDisabled,
           child: Text(
               'MO ${c['mo_ref'] ?? '-'}  •  ${_machineName(c['machine_id'])}'
               '${current ? '  (current)' : ''}',

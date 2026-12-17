@@ -3,6 +3,7 @@
 // date / shift / operator), the Automatic Measurements table (station mean/SD),
 // and the Manual Measurements table (each check + a computed Mean row).
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -280,10 +281,10 @@ class _QualityReportDialogState extends State<QualityReportDialog> {
             SizedBox(
                 width: 120,
                 child: Text(l,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
-                        color: Colors.black54))),
+                        color: context.textMuted))),
             Expanded(child: Text(v, style: const TextStyle(fontSize: 12))),
           ]),
         );
@@ -356,17 +357,17 @@ class _QualityReportDialogState extends State<QualityReportDialog> {
       const Text('Automatic Measurements',
           style: TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      Table(border: TableBorder.all(color: Colors.grey.shade300), children: autoTableRows),
+      Table(border: TableBorder.all(color: context.hairline), children: autoTableRows),
       const SizedBox(height: 12),
       const Text('Manual Measurements',
           style: TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      Table(border: TableBorder.all(color: Colors.grey.shade300), children: manualTableRows),
+      Table(border: TableBorder.all(color: context.hairline), children: manualTableRows),
       if (triacetin.isNotEmpty) ...[
         const SizedBox(height: 12),
         const Text('Triacetin', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Table(border: TableBorder.all(color: Colors.grey.shade300), children: triacetinTableRows),
+        Table(border: TableBorder.all(color: context.hairline), children: triacetinTableRows),
       ],
       if (_s(r['remarks'], '').trim().isNotEmpty)
         Padding(

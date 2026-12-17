@@ -2,6 +2,7 @@
 // Read-only audit/history view for a production report, with a
 // "Restore to Original" action backed by POST /api/reports/{id}/revert.
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../api_service.dart';
 
 Future<void> showReportHistoryDialog(
@@ -153,10 +154,10 @@ class _ReportHistoryDialogState extends State<_ReportHistoryDialog> {
   Widget _section(String title, List<Widget> children) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.deepPurple)),
+              color: context.accent)),
       const SizedBox(height: 8),
       if (children.isEmpty)
         const Text('No records',

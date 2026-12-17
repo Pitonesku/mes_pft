@@ -2,6 +2,7 @@
 // Collapsible "Quality Summary" card shown in the report detail panel.
 // Uses pre-computed backend stats only (no local statistics).
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api_service.dart';
@@ -75,7 +76,7 @@ class _QualitySummaryCardState extends State<QualitySummaryCard> {
     return Container(
       margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.blueGrey.shade200),
+        border: Border.all(color: context.tintBorder(Colors.blueGrey)),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(children: [
@@ -85,7 +86,7 @@ class _QualitySummaryCardState extends State<QualitySummaryCard> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(children: [
               Icon(_expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 18, color: Colors.blueGrey.shade700),
+                  size: 18, color: context.onTint(Colors.blueGrey)),
               const SizedBox(width: 6),
               const Icon(Icons.insights, size: 16, color: Colors.blueGrey),
               const SizedBox(width: 6),
@@ -93,7 +94,7 @@ class _QualitySummaryCardState extends State<QualitySummaryCard> {
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Colors.blueGrey.shade800)),
+                      color: context.onTint(Colors.blueGrey))),
             ]),
           ),
         ),
@@ -190,7 +191,7 @@ class _QualitySummaryCardState extends State<QualitySummaryCard> {
         v == null ? '-' : (v is num ? v.toStringAsFixed(d) : '$v');
 
     return Table(
-      border: TableBorder.all(color: Colors.grey.shade300, width: 0.5),
+      border: TableBorder.all(color: context.hairline, width: 0.5),
       columnWidths: const {
         0: FlexColumnWidth(1.8),
         1: FlexColumnWidth(1.2),
@@ -199,7 +200,7 @@ class _QualitySummaryCardState extends State<QualitySummaryCard> {
       },
       children: [
         TableRow(
-            decoration: const BoxDecoration(color: Color(0xFFF0F0F0)),
+            decoration: BoxDecoration(color: context.headerFill),
             children: const [
               Padding(
                   padding: EdgeInsets.all(4),

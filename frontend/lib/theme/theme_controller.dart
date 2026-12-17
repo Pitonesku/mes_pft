@@ -1,5 +1,6 @@
 // lib/theme/theme_controller.dart
 // Reactive theme controller: holds the active preset + mode, persisted locally.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme_presets.dart';
@@ -11,7 +12,11 @@ class ThemeController extends ChangeNotifier {
   static const _modeKey = 'theme_mode';
   static const _presetKey = 'theme_preset';
 
-  ThemeMode _mode = ThemeMode.system;
+  // Tablets default to Dark (owner decision 2026-12-17); the web keeps
+  // following the system. An explicit choice is always kept.
+  static ThemeMode get defaultMode => kIsWeb ? ThemeMode.system : ThemeMode.dark;
+
+  ThemeMode _mode = defaultMode;
   ThemePreset _preset = ThemePreset.material3;
 
   ThemeMode get mode => _mode;
@@ -44,7 +49,7 @@ class ThemeController extends ChangeNotifier {
   }
 
   static ThemeMode _modeFrom(String? raw) =>
-      ThemeMode.values.firstWhere((m) => m.name == raw, orElse: () => ThemeMode.system);
+      ThemeMode.values.firstWhere((m) => m.name == raw, orElse: () => defaultMode);
 
   static ThemePreset _presetFrom(String? raw) =>
       ThemePreset.values.firstWhere((p) => p.name == raw, orElse: () => ThemePreset.material3);

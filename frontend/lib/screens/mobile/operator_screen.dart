@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'dart:convert';
 import 'package:printing/printing.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -727,11 +728,11 @@ class _ReportPageState extends State<ReportPage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Row(children: [
-          Icon(Icons.history, color: Colors.deepPurple),
+        title: Row(children: [
+          Icon(Icons.history, color: context.accent),
           SizedBox(width: 8),
           Text('Previous Report Found',
-              style: TextStyle(color: Colors.deepPurple, fontSize: 16)),
+              style: TextStyle(color: context.accent, fontSize: 16)),
         ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1724,12 +1725,12 @@ class _ReportPageState extends State<ReportPage> {
               width: double.infinity,
               child: Column(
                 children: [
-                  const Text(
+                  Text(
                     "REPORT PREVIEW",
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple,
+                      color: context.accent,
                     ),
                   ),
                   const Text(
@@ -2342,10 +2343,10 @@ class _ReportPageState extends State<ReportPage> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: Colors.deepPurple,
+                    color: context.accent,
                   ),
                 ),
                 IconButton(
@@ -2392,8 +2393,8 @@ class _ReportPageState extends State<ReportPage> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.grey[50],
-                  border: Border.all(color: Colors.grey[300]!),
+                  color: context.panelMuted,
+                  border: Border.all(color: context.hairline),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: LayoutBuilder(
@@ -2406,7 +2407,7 @@ class _ReportPageState extends State<ReportPage> {
                         initialValue: currentType.isEmpty ? null : currentType,
                         decoration: fieldStyle.copyWith(
                           filled: !_isModifyEnabled,
-                          fillColor: _isModifyEnabled ? null : Colors.grey[200],
+                          fillColor: _isModifyEnabled ? null : context.fillDisabled,
                         ),
                         isExpanded: true,
                         validator: _reqValidator,
@@ -2566,10 +2567,10 @@ class _ReportPageState extends State<ReportPage> {
                     final total = _calculateTotal(list);
                     return "TOTAL: ${total == total.truncateToDouble() ? total.toInt().toString() : total.toStringAsFixed(1)}";
                   }(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.deepPurple,
+                    color: context.accent,
                   ),
                 ),
               ),
@@ -2591,7 +2592,7 @@ class _ReportPageState extends State<ReportPage> {
 
     final lockedStyle = activeStyle.copyWith(
       filled: true,
-      fillColor: Colors.grey[200],
+      fillColor: context.fillDisabled,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(6),
         borderSide: BorderSide.none,
@@ -2723,7 +2724,7 @@ class _ReportPageState extends State<ReportPage> {
                                 horizontal: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.grey[100],
+                                color: context.panelMuted,
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(color: Colors.grey.shade400),
                               ),
@@ -2773,7 +2774,7 @@ class _ReportPageState extends State<ReportPage> {
                                     filled: !_adjustTime,
                                     fillColor: _adjustTime
                                         ? null
-                                        : Colors.grey[100],
+                                        : context.panelMuted,
                                   ),
                                 ),
                               ),
@@ -2789,7 +2790,7 @@ class _ReportPageState extends State<ReportPage> {
                                     filled: !_adjustTime,
                                     fillColor: _adjustTime
                                         ? null
-                                        : Colors.grey[100],
+                                        : context.panelMuted,
                                   ),
                                 ),
                               ),
@@ -3173,23 +3174,23 @@ class _ReportPageState extends State<ReportPage> {
                             onPressed: (_isSubmitting || _isSaving) ? null : _saveAsDraft,
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 56),
-                                side: const BorderSide(
-                                  color: Colors.deepPurple,
+                                side: BorderSide(
+                                  color: context.accent,
                                 ),
                               ),
                             child: _isSaving
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 24,
                                     height: 24,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.deepPurple,
+                                      color: context.accent,
                                     ),
                                   )
-                                : const Text(
+                                : Text(
                                 "SAVE DRAFT",
                                 style: TextStyle(
-                                  color: Colors.deepPurple,
+                                  color: context.accent,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -3265,12 +3266,12 @@ class _ReportPageState extends State<ReportPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   "Base Rods (boxes)",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: Colors.deepPurple,
+                    color: context.accent,
                   ),
                 ),
                 IconButton(
@@ -3345,8 +3346,8 @@ class _ReportPageState extends State<ReportPage> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.grey[50],
-                  border: Border.all(color: Colors.grey[300]!),
+                  color: context.panelMuted,
+                  border: Border.all(color: context.hairline),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: LayoutBuilder(builder: (context, constraints) {
@@ -3390,10 +3391,10 @@ class _ReportPageState extends State<ReportPage> {
                 padding: const EdgeInsets.only(top: 4, right: 8),
                 child: Text(
                   "TOTAL: $_totalBaseRodBoxes boxes",
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.deepPurple,
+                    color: context.accent,
                   ),
                 ),
               ),
@@ -3430,10 +3431,10 @@ class _ReportPageState extends State<ReportPage> {
     padding: const EdgeInsets.only(top: 20, bottom: 8, left: 4),
     child: Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.bold,
-        color: Colors.deepPurple,
+        color: context.accent,
       ),
     ),
   );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import '../../models.dart';
 import '../../app_state.dart';
 import '../../api_service.dart'; // Добавлен импорт API
@@ -20,7 +21,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         itemBuilder: (ctx, i) {
           final u = AppData.users[i];
           return Card(
-            color: u.isInactive ? Colors.grey[200] : Colors.white,
+            color: u.isInactive ? context.fillDisabled : context.panel,
             child: ListTile(
               title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text("${u.role.name.toUpperCase()} | ${u.email}"),

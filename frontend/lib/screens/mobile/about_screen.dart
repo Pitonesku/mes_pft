@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../models.dart';
 import '../../update_checker.dart';
@@ -56,12 +57,12 @@ class _AboutScreenState extends State<AboutScreen> {
                           height: 96,
                         ),
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           'Production Log',
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,
-                            color: Colors.deepPurple,
+                            color: context.accent,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -123,12 +124,12 @@ class _AboutScreenState extends State<AboutScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'App Information',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.deepPurple,
+                              color: context.accent,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -188,10 +189,10 @@ class _AboutScreenState extends State<AboutScreen> {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.bold,
-        color: Colors.deepPurple,
+        color: context.accent,
       ),
     );
   }
@@ -204,10 +205,10 @@ class _AboutScreenState extends State<AboutScreen> {
         const SizedBox(height: 12),
         Text(
           content,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             height: 1.6,
-            color: Colors.black87,
+            color: context.textStrong,
           ),
         ),
       ],
@@ -368,10 +369,10 @@ class _AboutScreenState extends State<AboutScreen> {
       children: [
         Text(
           version,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: Colors.deepPurple,
+            color: context.accent,
           ),
         ),
         const SizedBox(height: 8),

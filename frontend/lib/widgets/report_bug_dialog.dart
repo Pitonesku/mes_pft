@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api_service.dart';
@@ -106,8 +107,8 @@ class _ReportBugDialogState extends State<ReportBugDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Row(children: [
-        Icon(Icons.bug_report, color: Colors.deepPurple),
+      title: Row(children: [
+        Icon(Icons.bug_report, color: context.accent),
         SizedBox(width: 8),
         Text('Report a bug / suggestion'),
       ]),

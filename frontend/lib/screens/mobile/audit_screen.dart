@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -848,8 +849,8 @@ class _AuditPageState extends State<AuditPage> {
         ? (discrepancy / machineCounter) * 100
         : 0.0;
     Color cardColor = diffPercent.abs() > 1.0
-        ? Colors.red.shade50
-        : Colors.blue.shade50;
+        ? context.tint(Colors.red)
+        : context.tint(Colors.blue);
 
     if (reportRows.isNotEmpty) {
       final double totalReportDifferencePercent = totalReportMachineCounter > 0
@@ -860,7 +861,7 @@ class _AuditPageState extends State<AuditPage> {
 
       reportTableRows.add(
         DataRow(
-          color: WidgetStateProperty.all(Colors.grey.shade200),
+          color: WidgetStateProperty.all(context.fillDisabled),
           cells: [
             const DataCell(Text('TOTAL',
                 style: TextStyle(fontWeight: FontWeight.bold))),
@@ -922,7 +923,7 @@ class _AuditPageState extends State<AuditPage> {
         if (batches.length > 1) {
           tableRows.add(
             DataRow(
-              color: WidgetStateProperty.all(Colors.grey.shade50),
+              color: WidgetStateProperty.all(context.panelMuted),
               cells: [
                 const DataCell(Text("")),
                 DataCell(
@@ -955,7 +956,7 @@ class _AuditPageState extends State<AuditPage> {
         tableRows.add(
           DataRow(
             color: WidgetStateProperty.all(
-              Colors.blue.shade50.withValues(alpha: 0.5),
+              context.tint(Colors.blue).withValues(alpha: 0.5),
             ),
             cells: [
               DataCell(
@@ -992,8 +993,8 @@ class _AuditPageState extends State<AuditPage> {
           ? (discrepancy / machineCounter) * 100
           : 0.0;
       cardColor = diffPercent.abs() > 1.0
-          ? Colors.red.shade50
-          : Colors.blue.shade50;
+          ? context.tint(Colors.red)
+          : context.tint(Colors.blue);
     }
 
     return ListView(
@@ -1067,7 +1068,7 @@ class _AuditPageState extends State<AuditPage> {
                     fontWeight: FontWeight.bold,
                     color: diffPercent.abs() > 1.0
                         ? Colors.red.shade700
-                        : Colors.black87,
+                        : context.textStrong,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1085,7 +1086,7 @@ class _AuditPageState extends State<AuditPage> {
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
                     headingRowColor:
-                        WidgetStateProperty.all(Colors.grey.shade100),
+                        WidgetStateProperty.all(context.panelMuted),
                     columns: const [
                       DataColumn(
                         label: Text(
@@ -1158,7 +1159,7 @@ class _AuditPageState extends State<AuditPage> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
-              headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
+              headingRowColor: WidgetStateProperty.all(context.panelMuted),
               columns: const [
                 DataColumn(
                   label: Text(

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.2.2+63 — 2026-12-17 — Dark mode for the tablet screens; Dark is the tablet default
+
+- **Tablet screens readable in dark mode:** operator screen, history, audit, manual quality checks, admin (orders, materials), machines/shifts, users, logs, server settings, About, plus the shared report widgets (detail panel, edit form, history, quality chart, quality summary, report dialog). White panels, light-grey fills, black text and deep-purple titles were hard-coded; they now come from theme-aware colours in `lib/theme/app_colors.dart` (`context.panel`, `panelMuted`, `fillDisabled`, `hairline`, `textStrong`, `textMuted`, `accent`, `tint(...)`). Light mode looks as before.
+- **Default theme on tablets is now Dark** (owner decision). The web keeps following the system. A theme the user picked on the device is kept.
+- PDFs are unchanged (always light).
+
 ## 2.2.2+62 — 2026-12-16 — New login screen that follows the theme; theme switch for everyone
 
 - **Login (web and app, same screen):** app icon, "Production Log / Profilter Technology", "Sign in to continue", gradient LOG IN button, version and build at the bottom. Service buttons (About, sync, server, theme) sit small in the card's corner. Two designs: light (white card) and dark (deep purple with grid and glowing chart lines, as in the icon); the screen follows the current theme.

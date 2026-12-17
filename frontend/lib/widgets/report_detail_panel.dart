@@ -1,6 +1,7 @@
 // lib/widgets/report_detail_panel.dart
 // Shared report detail side-panel used by ReportsScreen and DashboardScreen.
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -44,15 +45,15 @@ class ReportDetailPanel extends StatelessWidget {
     ]),
   );
 
-  Widget _sec(String title, List<Widget> ch) => Column(
+  Widget _sec(BuildContext context, String title, List<Widget> ch) => Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 14),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: const BoxDecoration(
-          border: Border(left: BorderSide(color: Colors.deepPurple, width: 3))),
-        child: Text(title, style: const TextStyle(fontSize: 12,
-          fontWeight: FontWeight.bold, color: Colors.deepPurple))),
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: context.accent, width: 3))),
+        child: Text(title, style: TextStyle(fontSize: 12,
+          fontWeight: FontWeight.bold, color: context.accent))),
       const Divider(height: 8),
       ...ch,
     ]);
@@ -223,16 +224,16 @@ class ReportDetailPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(left: BorderSide(color: Colors.grey.shade200)),
+        color: context.panel,
+        border: Border(left: BorderSide(color: context.hairline)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06),
           blurRadius: 8, offset: const Offset(-2, 0))]),
       child: Column(children: [
         Container(
-          color: const Color(0xFFF5F5F5),
+          color: context.headerFill,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(children: [
-            const Icon(Icons.description, size: 18, color: Colors.deepPurple),
+            Icon(Icons.description, size: 18, color: context.accent),
             const SizedBox(width: 8),
             Expanded(child: Text('Report #${report["id"] ?? ""}',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
@@ -244,18 +245,18 @@ class ReportDetailPanel extends StatelessWidget {
                 onPressed: onArchiveToggle,
                 padding: EdgeInsets.zero, constraints: const BoxConstraints()),
             IconButton(
-              icon: const Icon(Icons.print, size: 18, color: Colors.deepPurple),
+              icon: Icon(Icons.print, size: 18, color: context.accent),
               tooltip: 'Print / Save PDF',
               onPressed: () => _printPdf(context),
               padding: EdgeInsets.zero, constraints: const BoxConstraints()),
             IconButton(
-              icon: const Icon(Icons.history, size: 18, color: Colors.deepPurple),
+              icon: Icon(Icons.history, size: 18, color: context.accent),
               tooltip: 'History',
               onPressed: () => _history(context),
               padding: EdgeInsets.zero, constraints: const BoxConstraints()),
             if (canVerify)
               IconButton(
-                icon: const Icon(Icons.edit, size: 18, color: Colors.deepPurple),
+                icon: Icon(Icons.edit, size: 18, color: context.accent),
                 tooltip: 'Edit Report',
                 onPressed: () => _edit(context),
                 padding: EdgeInsets.zero, constraints: const BoxConstraints()),
@@ -263,7 +264,7 @@ class ReportDetailPanel extends StatelessWidget {
               Link(
                 uri: Uri.parse('#/reports/${report['id']}'),
                 builder: (ctx, follow) => IconButton(
-                  icon: const Icon(Icons.open_in_new, size: 18, color: Colors.deepPurple),
+                  icon: Icon(Icons.open_in_new, size: 18, color: context.accent),
                   tooltip: 'Open in Full Page / New Tab',
                   onPressed: () => AppNavigation.openReport(report['id'] as int),
                   padding: EdgeInsets.zero, constraints: const BoxConstraints()),
@@ -282,20 +283,20 @@ class ReportDetailPanel extends StatelessWidget {
             _row('Date',       report['report_date']     ?? '-'),
             _row('Shift',      '${report['shift_name'] ?? '-'} (${report['shift_time_range'] ?? ''})'),
             _row('Machine',    report['machine_name']    ?? '-'),
-            _row('PO Number',  report['po_number']       ?? '-', vc: Colors.deepPurple),
+            _row('PO Number',  report['po_number']       ?? '-', vc: context.accent),
 
-            _sec('VERIFICATION', [
+            _sec(context, 'VERIFICATION', [
               ReportVerificationCard(report: report, canVerify: canVerify, onVerified: onVerified),
             ]),
 
-            _sec('TECHNICAL SPECIFICATION', [
+            _sec(context, 'TECHNICAL SPECIFICATION', [
               _row('Lot Number',       report['lot_number']  ?? '-'),
               _row('Box Type',         _fmt(report['box_type'], dec: 0)),
               _row('Diameter / Length','${_fmt(report["diameter"])} / ${_fmt(report["length"])}'),
               _row('PD / Weight',      '${_fmt(report["pd"], dec: 0)} / ${_fmt(report["weight"])}'),
             ]),
 
-            _sec('PRODUCTION OUTPUT', [
+            _sec(context, 'PRODUCTION OUTPUT', [
               _row('Boxes Produced',  _fmt(report['boxes_produced'],  dec: 0)),
               _row('Produced Rods',   _fmt(report['produced_rods'],   dec: 0)),
               _row('Machine Counter', _fmt(report['machine_counter'], dec: 0)),
@@ -304,7 +305,7 @@ class ReportDetailPanel extends StatelessWidget {
               _row('Efficiency (%)',   _fmt(report['machine_efficiency'])),
             ]),
 
-            _sec('MATERIALS USED (TOTAL)', [
+            _sec(context, 'MATERIALS USED (TOTAL)', [
               _row('Acetate',      _fmt(report['total_acetate'])),
               _row('Paper',        _fmt(report['total_paper'])),
               _row('PVA Glue',     _fmt(report['total_pva'])),
@@ -312,7 +313,7 @@ class ReportDetailPanel extends StatelessWidget {
               _row('Triacetin',    _fmt(report['total_triacetin'])),
             ]),
 
-            _sec('MATERIAL BREAKDOWN', [
+            _sec(context, 'MATERIAL BREAKDOWN', [
               _materialBreakdown('Acetate',      report['acetate_list'] as List?),
               _materialBreakdown('Paper',        report['paper_list']   as List?),
               _materialBreakdown('PVA Glue',     report['pva_list']     as List?),
@@ -323,7 +324,7 @@ class ReportDetailPanel extends StatelessWidget {
 
             QualitySummaryCard(key: ValueKey(report['id']), report: report),
 
-            _sec('REMARKS', [
+            _sec(context, 'REMARKS', [
               Text(
                 (report['remarks']?.toString().isNotEmpty == true)
                     ? report['remarks'].toString()

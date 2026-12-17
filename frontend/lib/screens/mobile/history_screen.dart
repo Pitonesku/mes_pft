@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
@@ -183,7 +184,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.grey[200],
+              color: context.fillDisabled,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
@@ -204,7 +205,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         "Server",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: _selectedTab == 0 ? Colors.white : Colors.black54,
+                          color: _selectedTab == 0 ? Colors.white : context.textMuted,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -227,7 +228,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         "Local",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: _selectedTab == 1 ? Colors.white : Colors.black54,
+                          color: _selectedTab == 1 ? Colors.white : context.textMuted,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -242,14 +243,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.orange.shade100,
+                color: context.tint(Colors.orange, strong: true),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.cloud_off, size: 14, color: Colors.orange),
                 const SizedBox(width: 6),
                 Text('Offline — showing cached reports',
-                    style: TextStyle(fontSize: 12, color: Colors.orange.shade900)),
+                    style: TextStyle(fontSize: 12, color: context.onTint(Colors.orange))),
               ]),
             ),
           _isLoading
@@ -313,7 +314,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: Colors.orange.shade100,
+                                                color: context.tint(Colors.orange, strong: true),
                                                 borderRadius: BorderRadius.circular(4),
                                               ),
                                               child: const Text(
@@ -390,9 +391,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
         minChildSize: 0.5,
         maxChildSize: 0.95,
         builder: (_, controller) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: context.panel,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           padding: const EdgeInsets.all(20),
           child: ListView(
@@ -403,12 +404,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(
                     "Report Details",
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.deepPurple),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: context.accent),
                   ),
                   Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.print, color: Colors.black54),
+                        icon: Icon(Icons.print, color: context.textMuted),
                         tooltip: 'Print / Save PDF',
                         onPressed: () => _printReportPdf(data),
                       ),
@@ -423,9 +424,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   margin: const EdgeInsets.only(top: 8, bottom: 4),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: context.tint(Colors.orange),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.shade300),
+                    border: Border.all(color: context.tintBorder(Colors.orange)),
                   ),
                   child: const Row(
                     children: [

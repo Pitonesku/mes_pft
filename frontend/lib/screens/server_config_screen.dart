@@ -6,6 +6,7 @@
 // Once the user saves a valid IP + Port, the bypass is permanently disabled.
 
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../api_service.dart';
 import 'auth_screen.dart';
 
@@ -125,7 +126,7 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0EBF8),
+      backgroundColor: context.isDark ? null : const Color(0xFFF0EBF8),
       appBar: AppBar(
         title: Text(widget.editMode ? 'Server Settings' : 'Server Setup'),
         backgroundColor: Colors.deepPurple,
@@ -152,10 +153,10 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
   }
 
   Widget _buildSavingState() {
-    return const Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CircularProgressIndicator(color: Colors.deepPurple),
+        CircularProgressIndicator(color: context.accent),
         SizedBox(height: 24),
         Text(
           'Saving configuration...',
@@ -173,8 +174,8 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-          const Center(
-            child: Icon(Icons.dns_rounded, size: 64, color: Colors.deepPurple),
+          Center(
+            child: Icon(Icons.dns_rounded, size: 64, color: context.accent),
           ),
           const SizedBox(height: 16),
           const Center(
@@ -243,15 +244,15 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.link, size: 16, color: Colors.deepPurple),
+                Icon(Icons.link, size: 16, color: context.accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _preview,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 13,
-                      color: Colors.deepPurple,
+                      color: context.accent,
                     ),
                   ),
                 ),

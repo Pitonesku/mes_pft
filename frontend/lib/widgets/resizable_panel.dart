@@ -2,6 +2,7 @@
 // A horizontal split view where the right panel can be resized by dragging
 // the divider between the main content and the side panel.
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 
 class ResizablePanelLayout extends StatefulWidget {
   /// The main (left) content — takes all remaining space.
@@ -65,7 +66,7 @@ class _ResizablePanelLayoutState extends State<ResizablePanelLayout> {
               child: Center(
                 child: Container(
                   width: 2,
-                  color: Colors.grey.shade300,
+                  color: context.hairline,
                 ),
               ),
             ),

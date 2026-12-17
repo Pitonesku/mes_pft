@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import '../../file_logger.dart';
 
 /// Screen to view and manage logs on the tablet
@@ -67,7 +68,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
             children: [
               // Log info header
               Container(
-                color: Colors.blueGrey[100],
+                color: context.fillDisabled,
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -115,7 +116,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
               ),
               // Action buttons
               Container(
-                color: Colors.blueGrey[100],
+                color: context.fillDisabled,
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,

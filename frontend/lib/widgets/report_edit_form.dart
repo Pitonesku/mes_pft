@@ -4,6 +4,7 @@
 // returns the PUT payload consumed by ApiService.updateReport (PUT /api/reports/{id}).
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:intl/intl.dart';
 import '../models.dart';
 import '../api_service.dart';
@@ -205,7 +206,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
     isDense: true,
   );
 
-  InputDecoration get _lockedStyle => _style.copyWith(filled: true, fillColor: Colors.grey[200]);
+  InputDecoration get _lockedStyle => _style.copyWith(filled: true, fillColor: context.fillDisabled);
 
   Widget _labeledField(String label, Widget child) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +222,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
 
   Widget _sectionHeader(String title) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 8, left: 4),
-    child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+    child: Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.accent)),
   );
 
   Widget _field(String label, TextEditingController c,
@@ -258,7 +259,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.grey[100],
+          color: context.panelMuted,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: Colors.grey.shade400),
         ),
@@ -302,8 +303,8 @@ class _ReportEditFormState extends State<_ReportEditForm> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
-                  border: Border.all(color: Colors.amber.shade300),
+                  color: context.tint(Colors.amber),
+                  border: Border.all(color: context.tintBorder(Colors.amber)),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Row(children: [
@@ -386,8 +387,8 @@ class _ReportEditFormState extends State<_ReportEditForm> {
             Row(children: [
               Expanded(child: OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52), side: const BorderSide(color: Colors.deepPurple)),
-                child: const Text('CANCEL', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52), side: BorderSide(color: context.accent)),
+                child: Text('CANCEL', style: TextStyle(color: context.accent, fontWeight: FontWeight.bold)),
               )),
               const SizedBox(width: 12),
               Expanded(flex: 2, child: ElevatedButton(
@@ -409,7 +410,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.deepPurple)),
+            Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.accent)),
             IconButton(
               icon: const Icon(Icons.add_circle, color: Colors.green, size: 28),
               onPressed: () => setState(() => list.add(MaterialItem(defaultType: _defaultType(category)))),
@@ -431,7 +432,7 @@ class _ReportEditFormState extends State<_ReportEditForm> {
             child: Padding(
               padding: const EdgeInsets.only(top: 4, right: 8),
               child: Text('TOTAL: ${_fmtTotal(_total(list))}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.accent)),
             ),
           ),
         ]),
@@ -450,8 +451,8 @@ class _ReportEditFormState extends State<_ReportEditForm> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        border: Border.all(color: Colors.grey[300]!),
+        color: context.panelMuted,
+        border: Border.all(color: context.hairline),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(children: [
