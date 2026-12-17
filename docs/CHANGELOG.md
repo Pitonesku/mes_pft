@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Server 2026-12-17 (3) — Bot settings as buttons (no app build)
+
+- **Telegram bot admin menu:** /start → ⚙️ Settings now has 🔔 **Quality alerts** (mode Off / Shadow / Live, last alerts), ⏰ **Manager reminder** (tap a user to add/remove, time 6–9:00, copy to admin on/off, 👁 Preview all items, 📨 Send now) and 📝 **Tasks** (open tasks with answers, ✅ Close, ➕ New task → pick a person → type the text). Menus are built in `backend/app/services/bot_menus.py`.
+- Reminder recipients get a **📋 My to-do** button in the main menu.
+- "Send now" does not move the morning schedule (`manager_digest.daily(force=True)`).
+- Telegram "/" menu: everyone sees /start; the owner also /digest, /quality_status, /quality_here. The old text commands still work; only `/quality_here` is still needed (sent once in the quality group).
+
 ## Server 2026-12-17 (2) — Morning reminder for managers with Re-check
 
 - **Manager reminder in Telegram** (`backend/app/services/manager_digest.py`, worker, migration **0037** `manager_tasks`). Every morning (default 7:00) and on /start, recipients get their open items: reports waiting for approval > 12 h, reports without MO, MOs whose QC spec does not match the product, shifts not posted to Odoo > 24 h, and free-text tasks from the admin. Items are computed live, so **🔄 Re-check** after a fix shows "✅ Fixed since the last check" without anybody verifying by hand. Tasks: the manager presses ✍️ Reply, the admin gets the answer with ✅ Close / ↩️ Reopen. Only reports from 2026-10-16 on (approval in MES started 2026-10-15; setting `since`). Admin commands: `/notify_add`, `/notify_remove`, `/notify_list`, `/task <user> <text>`, `/digest`, `/digest_hour`. Copy of the summary to the admin.

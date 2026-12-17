@@ -96,12 +96,27 @@ def _can_manage_users(kwargs: dict) -> bool:
     return (kwargs.get("user_role") or "user") == "admin"
 
 
+def _is_reminder_recipient(db_user: dict) -> bool:
+    if not (db_user or {}).get("id"):
+        return False
+    from app.services import manager_digest as md
+    db = SessionLocal()
+    try:
+        return md.is_recipient(db, db_user["id"])
+    except Exception:  # noqa: BLE001 - the menu must open even if the DB hiccups
+        return False
+    finally:
+        db.close()
+
+
 def build_main_keyboard(db_user: dict, kwargs: dict) -> InlineKeyboardMarkup:
     """Build the main menu keyboard, role-aware."""
     buttons = [
         [InlineKeyboardButton(text="📦 Orders", callback_data="orders")],
         [InlineKeyboardButton(text="📊 Reports", callback_data="reports")],
     ]
+    if _is_reminder_recipient(db_user):
+        buttons.append([InlineKeyboardButton(text="📋 My to-do", callback_data="my_todo")])
     if _can_manage_users(kwargs):
         buttons.append(
             [InlineKeyboardButton(text="⚙️ Settings", callback_data="settings")]
@@ -258,13 +273,7 @@ async def cmd_start(message: Message, **kwargs):
     )
     keyboard = build_main_keyboard(db_user, kwargs)
     await message.answer(greeting, reply_markup=keyboard)
-    from app.services import manager_digest as md
-    db = SessionLocal()
-    try:
-        recipient = bool(db_user.get("id")) and md.is_recipient(db, db_user["id"])
-    finally:
-        db.close()
-    if recipient:
+    if _is_reminder_recipient(db_user):
         await _send_digest(message, db_user["id"])
 
 
@@ -428,7 +437,7 @@ async def cmd_notify_list(message: Message, **kwargs):
     await message.answer(
         f"Morning reminder at {s['hour']}:00 to: {', '.join(names) or 'nobody'}\n"
         f"Copy to you: {'yes' if s.get('cc_admin') else 'no'}\n\nOpen tasks:\n" + ("\n".join(tasks) or "none")
-        + "\n\nCommands: /notify_add, /notify_remove, /notify_list, /task <user> <text>, /digest, /digest_hour <0-23>")
+        + "\n\nEasier: /start → ⚙️ Settings → ⏰ Manager reminder / 📝 Tasks.")
 
 
 @router.message(Command("task"))
@@ -442,26 +451,16 @@ async def cmd_task(message: Message, **kwargs):
     if len(parts) < 3:
         await message.answer("Usage: /task <MES username or telegram id> <text of the task>")
         return
-    db_user = kwargs.get("db_user") or {}
     db = SessionLocal()
     try:
         user = md.find_user(db, parts[1])
-        if user is None:
-            await message.answer("User not found.")
-            return
-        task = md.add_task(db, user, parts[2], db_user.get("id"))
-        chat = str(user.telegram_id) if user.telegram_id else None
-        task_id, name = task.id, user.username
+        user_id = user.id if user else None
     finally:
         db.close()
-    await message.answer(f"✅ Task #{task_id} created for {name}.")
-    if chat:
-        try:
-            await message.bot.send_message(
-                chat, f"📝 New task from Maximus (#{task_id}):\n\n{parts[2]}",
-                reply_markup=_markup([[(f"✍️ Reply to task #{task_id}", f"mgr_reply_{task_id}")]]))
-        except Exception as exc:  # noqa: BLE001 - user has not pressed Start yet
-            await message.answer(f"(Not delivered now: {exc}. It will show on their /start and in the morning reminder.)")
+    if user_id is None:
+        await message.answer("User not found.")
+        return
+    await _create_task(message, kwargs, user_id, parts[2])
 
 
 @router.message(Command("digest"))
@@ -512,7 +511,7 @@ def _quality_status_text(settings: dict) -> str:
     group = settings.get("chat_id") or "not set (send /quality_here in the group)"
     return (f"Quality alerts: {_QUALITY_MODES.get(mode, mode)}.\n"
             f"Quality group: {group}\n"
-            "Commands: /quality_here, /quality_mode off|shadow|live, /quality_status")
+            "Change it with buttons: /start → ⚙️ Settings → 🔔 Quality alerts.")
 
 
 @router.message(Command("quality_here"))
@@ -581,6 +580,238 @@ async def cmd_quality_status(message: Message, **kwargs):
 
 
 # ===========================================================================
+# BUTTON MENUS (services/bot_menus): quality alerts, manager reminder, tasks
+# ===========================================================================
+class NewTaskState(StatesGroup):
+    waiting_for_text = State()
+
+
+async def _show(callback: CallbackQuery, builder, note: str = "") -> None:
+    """Redraw the current menu message from a bot_menus builder."""
+    db = SessionLocal()
+    try:
+        text, rows = builder(db)
+    finally:
+        db.close()
+    try:
+        await callback.message.edit_text(text, reply_markup=_markup(rows))
+    except Exception:  # noqa: BLE001 - "message is not modified" when nothing changed
+        pass
+    await callback.answer(note)
+
+
+async def _admin_only(callback: CallbackQuery, kwargs: dict) -> bool:
+    if _can_manage_users(kwargs):
+        return True
+    await callback.answer("Admins only.", show_alert=True)
+    return False
+
+
+@router.callback_query(F.data == "my_todo")
+async def cb_my_todo(callback: CallbackQuery, **kwargs):
+    db_user = kwargs.get("db_user") or {}
+    await callback.answer()
+    await _send_digest(callback.message, db_user.get("id"))
+
+
+@router.callback_query(F.data == "qa_menu")
+async def cb_qa_menu(callback: CallbackQuery, **kwargs):
+    if await _admin_only(callback, kwargs):
+        from app.services import bot_menus
+        await _show(callback, bot_menus.quality_menu)
+
+
+@router.callback_query(F.data.startswith("qa_mode_"))
+async def cb_qa_mode(callback: CallbackQuery, **kwargs):
+    if not await _admin_only(callback, kwargs):
+        return
+    from app.services import bot_menus
+    db = SessionLocal()
+    try:
+        error = bot_menus.set_quality_mode(db, callback.data[len("qa_mode_"):])
+    finally:
+        db.close()
+    if error:
+        await callback.answer(error, show_alert=True)
+        return
+    await _show(callback, bot_menus.quality_menu, "Saved")
+
+
+@router.callback_query(F.data == "qa_recent")
+async def cb_qa_recent(callback: CallbackQuery, **kwargs):
+    if not await _admin_only(callback, kwargs):
+        return
+    from app.services import bot_menus
+    db = SessionLocal()
+    try:
+        text = bot_menus.recent_alerts_text(db)
+    finally:
+        db.close()
+    await callback.answer()
+    await callback.message.answer(text, reply_markup=_markup([[("🔙 Quality alerts", "qa_menu_new")]]))
+
+
+@router.callback_query(F.data.endswith("_menu_new"))
+async def cb_menu_new(callback: CallbackQuery, **kwargs):
+    """'Back' from a separate message: open the menu as a new message."""
+    if not await _admin_only(callback, kwargs):
+        return
+    from app.services import bot_menus
+    builder = {"qa": bot_menus.quality_menu, "mr": bot_menus.reminder_menu,
+               "tk": bot_menus.tasks_menu}.get(callback.data.split("_", 1)[0])
+    if builder is None:
+        await callback.answer()
+        return
+    db = SessionLocal()
+    try:
+        text, rows = builder(db)
+    finally:
+        db.close()
+    await callback.answer()
+    await callback.message.answer(text, reply_markup=_markup(rows))
+
+
+@router.callback_query(F.data == "mr_menu")
+async def cb_mr_menu(callback: CallbackQuery, **kwargs):
+    if await _admin_only(callback, kwargs):
+        from app.services import bot_menus
+        await _show(callback, bot_menus.reminder_menu)
+
+
+@router.callback_query(F.data.startswith("mr_tog_") | F.data.startswith("mr_hour_") | (F.data == "mr_cc"))
+async def cb_mr_change(callback: CallbackQuery, **kwargs):
+    if not await _admin_only(callback, kwargs):
+        return
+    from app.services import bot_menus
+    from app.services import manager_digest as md
+    data = callback.data
+    db = SessionLocal()
+    try:
+        if data.startswith("mr_tog_"):
+            bot_menus.toggle_recipient(db, int(data.rsplit("_", 1)[1]))
+        elif data.startswith("mr_hour_"):
+            md.save_settings(db, hour=int(data.rsplit("_", 1)[1]))
+        else:
+            md.save_settings(db, cc_admin=not md.get_settings(db).get("cc_admin"))
+    finally:
+        db.close()
+    await _show(callback, bot_menus.reminder_menu, "Saved")
+
+
+@router.callback_query(F.data == "mr_preview")
+async def cb_mr_preview(callback: CallbackQuery, **kwargs):
+    if not await _admin_only(callback, kwargs):
+        return
+    from app.services import manager_digest as md
+    db = SessionLocal()
+    try:
+        text = md.render(md.collect(db), title="📋 All open items")
+    finally:
+        db.close()
+    await callback.answer()
+    await callback.message.answer(text, reply_markup=_markup([[("🔙 Manager reminder", "mr_menu_new")]]))
+
+
+@router.callback_query(F.data == "mr_send")
+async def cb_mr_send(callback: CallbackQuery, **kwargs):
+    if not await _admin_only(callback, kwargs):
+        return
+    import asyncio
+    from app.services import manager_digest as md
+
+    def _run():
+        db = SessionLocal()
+        try:
+            return md.daily(db, force=True)
+        finally:
+            db.close()
+
+    await callback.answer("Sending…")
+    try:
+        sent = await asyncio.to_thread(_run)
+        note = f"📨 Reminder sent now to {sent} person(s) (people with nothing open get nothing)."
+    except Exception as exc:  # noqa: BLE001
+        note = f"Sending failed: {exc}"
+    await callback.message.answer(note, reply_markup=_markup([[("🔙 Manager reminder", "mr_menu_new")]]))
+
+
+@router.callback_query(F.data == "tk_menu")
+async def cb_tk_menu(callback: CallbackQuery, state: FSMContext, **kwargs):
+    if await _admin_only(callback, kwargs):
+        await state.clear()
+        from app.services import bot_menus
+        await _show(callback, bot_menus.tasks_menu)
+
+
+@router.callback_query(F.data == "tk_new")
+async def cb_tk_new(callback: CallbackQuery, **kwargs):
+    if await _admin_only(callback, kwargs):
+        from app.services import bot_menus
+        await _show(callback, bot_menus.task_user_menu)
+
+
+@router.callback_query(F.data.startswith("tk_for_"))
+async def cb_tk_for(callback: CallbackQuery, state: FSMContext, **kwargs):
+    if not await _admin_only(callback, kwargs):
+        return
+    user_id = int(callback.data.rsplit("_", 1)[1])
+    db = SessionLocal()
+    try:
+        user = db.get(models.User, user_id)
+        name = user.username if user else None
+    finally:
+        db.close()
+    if name is None:
+        await callback.answer("User not found.", show_alert=True)
+        return
+    await state.set_state(NewTaskState.waiting_for_text)
+    await state.update_data(assignee_id=user_id)
+    await callback.answer()
+    await callback.message.edit_text(f"Write the task for {name} in one message:",
+                                     reply_markup=_markup([[("Cancel", "tk_menu")]]))
+
+
+@router.message(NewTaskState.waiting_for_text)
+async def msg_new_task(message: Message, state: FSMContext, **kwargs):
+    data = await state.get_data()
+    await state.clear()
+    if not _can_manage_users(kwargs):
+        return
+    db = SessionLocal()
+    try:
+        user = db.get(models.User, int(data.get("assignee_id") or 0))
+    finally:
+        db.close()
+    if user is None or not (message.text or "").strip() or message.text.startswith("/"):
+        await message.answer("Task not created.", reply_markup=_markup([[("🔙 Tasks", "tk_menu_new")]]))
+        return
+    await _create_task(message, kwargs, user.id, message.text)
+
+
+async def _create_task(message: Message, kwargs: dict, assignee_id: int, text: str) -> None:
+    """Create a task, tell the admin, and send it to the assignee with a Reply button."""
+    from app.services import manager_digest as md
+    db_user = kwargs.get("db_user") or {}
+    db = SessionLocal()
+    try:
+        user = db.get(models.User, assignee_id)
+        task = md.add_task(db, user, text, db_user.get("id"))
+        chat = str(user.telegram_id) if user.telegram_id else None
+        task_id, name = task.id, user.username
+    finally:
+        db.close()
+    await message.answer(f"✅ Task #{task_id} created for {name}.",
+                         reply_markup=_markup([[("🔙 Tasks", "tk_menu_new")]]))
+    if chat:
+        try:
+            await message.bot.send_message(
+                chat, f"📝 New task from Maximus (#{task_id}):\n\n{text.strip()}",
+                reply_markup=_markup([[(f"✍️ Reply to task #{task_id}", f"mgr_reply_{task_id}")]]))
+        except Exception as exc:  # noqa: BLE001 - user has not pressed Start yet
+            await message.answer(f"(Not delivered now: {exc}. It will show on their /start and in the morning reminder.)")
+
+
+# ===========================================================================
 # MAIN MENU CALLBACKS
 # ===========================================================================
 
@@ -607,16 +838,9 @@ async def cb_settings(callback: CallbackQuery, **kwargs):
         await callback.answer("Access denied.", show_alert=True)
         return
 
-    await callback.message.edit_text(
-        "⚙️ *Settings*",
-        parse_mode="Markdown",
-        reply_markup=InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="👥 User Management", callback_data="user_mgmt")],
-                [InlineKeyboardButton(text="🔙 Main Menu", callback_data="main_menu")],
-            ]
-        ),
-    )
+    from app.services import bot_menus
+    text, rows = bot_menus.settings_menu()
+    await callback.message.edit_text(text, reply_markup=_markup(rows))
     await callback.answer()
 
 

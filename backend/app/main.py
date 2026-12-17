@@ -316,6 +316,21 @@ async def lifespan(app: FastAPI):
 
         # Clear any leftover webhooks (e.g. from Google Scripts) and start long-polling
         await bot.delete_webhook(drop_pending_updates=True)
+        # The "/" menu in Telegram: everyone sees /start, the owner also the admin commands.
+        try:
+            from aiogram.types import BotCommand, BotCommandScopeDefault, BotCommandScopeChat
+            await bot.set_my_commands([BotCommand(command="start", description="Main menu")],
+                                      scope=BotCommandScopeDefault())
+            owner = os.getenv("INIT_ADMIN_TG_ID", "").strip()
+            if owner.isdigit():
+                await bot.set_my_commands([
+                    BotCommand(command="start", description="Main menu (all settings are buttons)"),
+                    BotCommand(command="digest", description="All open items for managers"),
+                    BotCommand(command="quality_status", description="Quality alerts: mode and last alerts"),
+                    BotCommand(command="quality_here", description="Send in the quality group to choose it"),
+                ], scope=BotCommandScopeChat(chat_id=int(owner)))
+        except Exception as exc:  # noqa: BLE001 - the bot works without the menu
+            print(f"⚠️ Could not set the bot command menu: {exc}")
         poll_task = asyncio.create_task(dp.start_polling(bot))
 
         # Stash references on app state for shutdown

@@ -308,11 +308,15 @@ def due(settings: dict, now_local: datetime) -> bool:
             and settings.get("last_sent") != now_local.date().isoformat())
 
 
-def daily(db: Session, send=telegram_send, now: Optional[datetime] = None) -> int:
-    """Send the morning reminder once a day. ``send(chat_id, text, rows)``. Returns messages sent."""
+def daily(db: Session, send=telegram_send, now: Optional[datetime] = None, force: bool = False) -> int:
+    """Send the morning reminder once a day. ``send(chat_id, text, rows)``. Returns messages sent.
+
+    ``force`` (the bot's "Send now" button) sends at once and leaves the morning
+    schedule alone, so the regular reminder still goes out at the set hour.
+    """
     now = now or datetime.now(timezone.utc)
     settings = get_settings(db)
-    if not due(settings, now.astimezone()):
+    if not force and not due(settings, now.astimezone()):
         return 0
     sent = 0
     admin_lines = []
@@ -328,6 +332,7 @@ def daily(db: Session, send=telegram_send, now: Optional[datetime] = None) -> in
     owner = os.getenv("INIT_ADMIN_TG_ID", "").strip()
     if settings.get("cc_admin") and owner and admin_lines:
         send(owner, "📋 Manager reminder sent: " + "; ".join(admin_lines), None)
-    save_settings(db, last_sent=now.astimezone().date().isoformat())
+    if not force:
+        save_settings(db, last_sent=now.astimezone().date().isoformat())
     return sent
 
