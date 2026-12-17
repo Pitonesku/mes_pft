@@ -401,7 +401,30 @@ def operator_performance_worker():
         time.sleep(300)
 
 
+def quality_alert_worker():
+    """Quality watcher: Telegram alerts for the quality chat (services/quality_alerts).
+
+    Off until enabled with the bot command /quality_mode (setting
+    system_settings['quality_alerts']); checks open runs every 2 minutes."""
+    from app.services import quality_alerts
+
+    time.sleep(60)  # let the app finish starting
+    while True:
+        db = SessionLocal()
+        try:
+            stats = quality_alerts.tick(db)
+            if stats["fired"] or stats["resolved"] or stats["errors"]:
+                print(f"[Quality] alerts {stats}")
+        except Exception as e:
+            db.rollback()
+            print(f"[Quality] watcher error: {e}")
+        finally:
+            db.close()
+        time.sleep(120)
+
+
 WORKER_THREADS = (
+    quality_alert_worker,
     telegram_worker,
     telegram_outbox_worker,
     gdrive_worker,

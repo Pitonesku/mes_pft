@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Server 2026-12-17 — Quality chat; Odoo dispatch fix (no app build)
+
+- **Quality alerts in Telegram** (`backend/app/services/quality_alerts.py`, worker every 2 min, migration **0036** `quality_alerts`). Rules on open runs: FAR (a sample far out of spec: wrong rods / station / spec), DRIFT (mean of the last 100 rods off nominal on 3 samples), SPREAD (SD > 1.8x the usual SD of this machine on this product, 3 samples), GAP (no sample for 120 min while the station is in use), MISMATCH (station sends another order). FAR/DRIFT once per run; SPREAD/GAP/MISMATCH at most hourly; "back to normal" when cleared. Calibrated on Sep-Dec data: ~2 alerts per 8 measured hours. Admin bot commands: `/quality_here` (in the group), `/quality_mode off|shadow|live`, `/quality_status`. Shadow mode sends only to the superadmin's private chat. Off by default. Preview on live data: `backend/scripts/quality_alerts_preview.py`.
+- **Odoo dispatch:** a run without its own report (MO toggle < 10 min, or another run of the same MO in the shift holds the report) is marked synced without posting, so it no longer blocks the shift; a report that belongs to another run is never posted twice.
+
 ## 2.2.2+66 — 2026-12-17 — Batch scanning with the camera; old AI module removed; faster quality queries
 
 - **Scan batch labels:** a scanner button on the material and base-rod batch fields opens the tablet camera (barcode or QR, torch button) and fills the field; the field can still be typed. Android only (`lib/widgets/barcode_scan.dart`, package `mobile_scanner`; the app now asks for camera permission on the first scan).

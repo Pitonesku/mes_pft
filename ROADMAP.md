@@ -154,7 +154,9 @@ gaps as they are found. (`.clinerules`: consult this file before starting a task
 - **Quality Telegram chat:** separate from the reports chat; alerts on SD / mean
   drift over a rolling window, no measurements for a long time, wrong MO, and a
   sample far out of tolerance (wrong rods / wrong station). Design with false-alarm
-  control proposed 2026-12-17, waiting for the owner's go.
+  control proposed 2026-12-17. **Built 2026-12-17** (set "E", migration 0036,
+  `services/quality_alerts.py`); first week in shadow mode (superadmin only),
+  then `/quality_mode live` in the quality group.
   Dry run on Sep-Dec data (`backend/scripts/quality_alert_dryrun.py`, read-only):
   Cp < 1 against the tolerance is the normal state of M2 (diameter sd ~0.011 on
   +-0.03), so SPREAD must compare with the machine's usual sd per product, not

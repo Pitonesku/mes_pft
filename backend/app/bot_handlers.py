@@ -261,6 +261,89 @@ async def cmd_start(message: Message, **kwargs):
 
 
 # ===========================================================================
+# QUALITY CHAT (services/quality_alerts) - admin only
+# ===========================================================================
+_QUALITY_MODES = {
+    "off": "off",
+    "shadow": "test mode: alerts go only to the superadmin's private chat",
+    "live": "live: alerts go to the quality group",
+}
+
+
+def _quality_status_text(settings: dict) -> str:
+    mode = settings.get("mode") if settings.get("enabled") else "off"
+    group = settings.get("chat_id") or "not set (send /quality_here in the group)"
+    return (f"Quality alerts: {_QUALITY_MODES.get(mode, mode)}.\n"
+            f"Quality group: {group}\n"
+            "Commands: /quality_here, /quality_mode off|shadow|live, /quality_status")
+
+
+@router.message(Command("quality_here"))
+async def cmd_quality_here(message: Message, **kwargs):
+    """Make the chat this command is sent in the quality group."""
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import quality_alerts
+    db = SessionLocal()
+    try:
+        settings = quality_alerts.save_settings(db, chat_id=message.chat.id)
+    finally:
+        db.close()
+    await message.answer("✅ Quality alerts will be posted in this chat once the mode is live.\n\n"
+                         + _quality_status_text(settings))
+
+
+@router.message(Command("quality_mode"))
+async def cmd_quality_mode(message: Message, **kwargs):
+    """/quality_mode off|shadow|live"""
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import quality_alerts
+    parts = (message.text or "").split()
+    mode = parts[1].lower() if len(parts) > 1 else ""
+    if mode not in _QUALITY_MODES:
+        await message.answer("Usage: /quality_mode off|shadow|live")
+        return
+    db = SessionLocal()
+    try:
+        current = quality_alerts.get_settings(db)
+        if mode == "live" and not current.get("chat_id"):
+            await message.answer("Set the quality group first: add me to the group and send /quality_here there.")
+            return
+        if mode == "off":
+            settings = quality_alerts.save_settings(db, enabled=False)
+        else:
+            settings = quality_alerts.save_settings(db, enabled=True, mode=mode)
+    finally:
+        db.close()
+    await message.answer(_quality_status_text(settings))
+
+
+@router.message(Command("quality_status"))
+async def cmd_quality_status(message: Message, **kwargs):
+    if not _can_manage_users(kwargs):
+        await message.answer("🚫 Admins only.")
+        return
+    from app.services import quality_alerts
+    db = SessionLocal()
+    try:
+        settings = quality_alerts.get_settings(db)
+        since = datetime.utcnow() - timedelta(days=7)
+        recent = (db.query(models.QualityAlert)
+                  .filter(models.QualityAlert.fired_at >= since)
+                  .order_by(models.QualityAlert.fired_at.desc()).limit(10).all())
+    finally:
+        db.close()
+    lines = [_quality_status_text(settings), "", f"Last 7 days: {len(recent)} alert(s) (latest 10):"]
+    for a in recent:
+        lines.append(f"- {a.fired_at.astimezone().strftime('%m-%d %H:%M')} {a.rule} {a.parameter}"
+                     + (" (resolved)" if a.resolved_at else ""))
+    await message.answer("\n".join(lines))
+
+
+# ===========================================================================
 # MAIN MENU CALLBACKS
 # ===========================================================================
 

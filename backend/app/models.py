@@ -520,6 +520,24 @@ class RunChangeLog(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class QualityAlert(Base):
+    """A quality alert raised by the quality watcher (migration 0036)."""
+    __tablename__ = "quality_alerts"
+    id = Column(BigInteger, primary_key=True)
+    machine_id = Column(Integer, ForeignKey("machines.id"), nullable=False)
+    run_id = Column(BigInteger, ForeignKey("production_runs.id"), nullable=True)
+    rule = Column(String(20), nullable=False)          # FAR | DRIFT | SPREAD | GAP | MISMATCH
+    parameter = Column(String(30), nullable=False, default="-")
+    fired_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    message = Column(Text, nullable=False)
+    details = Column(JSONB, nullable=False, default=dict)
+    mode = Column(String(10), nullable=False)          # shadow | live
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    send_attempts = Column(Integer, nullable=False, default=0)
+    last_error = Column(Text, nullable=True)
+
+
 class SystemSetting(Base):
     """Small key-value store for system toggles (e.g. Odoo integration mode)."""
     __tablename__ = "system_settings"
