@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.2.2+66 — 2026-12-17 — Batch scanning with the camera; old AI module removed; faster quality queries
+
+- **Scan batch labels:** a scanner button on the material and base-rod batch fields opens the tablet camera (barcode or QR, torch button) and fills the field; the field can still be typed. Android only (`lib/widgets/barcode_scan.dart`, package `mobile_scanner`; the app now asks for camera permission on the first scan).
+- **Removed the old MES AI analysis** (web "AI Analysis" screen, `/api/ai/*`, the Telegram bot's `/ai`, `/analyze` and AI chat, `ensure_ai_user`). It used a retired model and had not worked since July. The `ai_analysis_log` table and the `users.can_use_ai` column stay (history).
+- **Indexes for quality data** (migration **0035**): `quality_measurements(sample_id)`, `quality_measurements(run_id)`, `quality_samples(run_id)`.
+- The `po_number` alias on reports/orders is read-only in the ORM (prevents the MO-loss bug class); the API keeps the `po_number` key.
+
 ## 2.2.2+65 — 2026-12-17 — Plausibility checks; MO number and night-shift date fixes
 
 - **Plausibility checks (soft warnings, never a block).** Before the preview, the tablet shows "Please check these values" when a rule fires; the operator chooses BACK TO EDIT or SKIP & CONTINUE. The check runs again on every Submit (also "Stop Shift → Submit Report & Finish"), so a value broken while fixing another is caught too. Rules (`backend/app/services/report_checks.py`, calibrated on production data, ~14 % of reports): machine counter vs produced rods differ > 6 % (missing/extra digit), efficiency outside 20-100 %, acetate/paper use vs the product norm, waste vs the machine norm, material stop > start, no MO. Offline the tablet uses the subset that needs no history (`lib/utils/report_checks_local.dart`). The saved report stores the warnings and whether the operator confirmed them (migration **0034**); the manager sees an "Attention" block above Approve/Reject; Approve re-checks the report's current values first (`GET /api/reports/{id}/checks`, also re-run server-side at approval) and asks "Check before approving" (BACK TO REPORT / APPROVE ANYWAY) even if there were no warnings when it was sent, and the web report list shows an amber icon. `POST /api/reports/check` returns the warnings for a draft.

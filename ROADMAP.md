@@ -103,7 +103,10 @@ gaps as they are found. (`.clinerules`: consult this file before starting a task
   `manual-test-config` endpoints and the web Settings screen.
 
 ### Open items found 2026-11-10 (production report audit)
-- **Server drops the MO on report submission:** `schemas.ReportBase` carries both
+- ✅ **Fixed 2026-12-16 (`d1054b6`, `7e05b9a`):** the MO is normalised before the
+  insert and the `po_number` alias is now read-only. Past reports (~25 since
+  2026-11-02) still lack `run_id`; their repair needs approval.
+  **Server drops the MO on report submission:** `schemas.ReportBase` carries both
   `po_number: str` and `mo_number: Optional[str] = None`; `ProductionReport(**model_dump())`
   applies `mo_number=None` AFTER the `po_number` alias, wiping the value (report 625,
   2026-11-10: PDF says 2610/108, DB says NULL). The self-heal in
@@ -122,7 +125,10 @@ gaps as they are found. (`.clinerules`: consult this file before starting a task
 
 ### Operator Performance & Analytics module
 - **Status:** Phase A (data foundation) + Phase B (web UI) ✅ landed 2026-11-10
-  (build 58, migration 0033). Phase C (AI advisory) is the approved next step.
+  (build 58, migration 0033). Phase C (AI advisory) is **dropped**: the old MES AI
+  module (`ai_routes.py`, `ai_service.py`, the web "AI Analysis" screen, the bot's
+  `/ai`) was removed on 2026-12-17 (`b9a15e8`). Anomaly alerts go to the planned
+  quality Telegram chat instead (below).
 - Raw KPIs per run: theoretical efficiency (per-machine rated speed, default
   4700), waste rate/scrap by reason, quality compliance (pass rates), manual
   test adherence, NCR count. No composite scores in v1 (decision).
@@ -132,6 +138,25 @@ gaps as they are found. (`.clinerules`: consult this file before starting a task
   baselines) + LLM-written explanations; automated shift handover summaries;
   operator coaching digests. Delivery via Telegram AND the web Analytics panel
   (deep-dive + on-demand `/api/ai/analyze` with operator-scoped context).
+  *(Superseded: see above.)*
+
+### Ideas agreed 2026-12-17 (on site / later)
+- **Automatic machine counter:** read the rod counter from the machine (station
+  agent or PLC) instead of operator-typed start/end counters. Needs an on-site
+  look at the machine interfaces. Removes the counter-gap and typo classes of
+  report errors.
+- **Downtime from the GD machine statistics:** take stop times and reasons from
+  the machine's own stats, not from the operator (no extra typing on the tablet).
+  First step: look at what the GD stats export actually contains, on site.
+- **Maintenance by counter:** maintenance tasks triggered by rods produced (or
+  machine hours) per machine, e.g. "knife change every N million rods"; reminder on
+  the tablet + Telegram, history per machine. Depends on reliable counters.
+- **Quality Telegram chat:** separate from the reports chat; alerts on SD / mean
+  drift over a rolling window, no measurements for a long time, wrong MO, and a
+  sample far out of tolerance (wrong rods / wrong station). Design with false-alarm
+  control proposed 2026-12-17, waiting for the owner's go.
+- ✅ Done 2026-12-17: batch number scanning with the tablet camera (`6d62aef`),
+  quality indexes (migration 0035), plausibility checks on reports (build 65).
 
 ### Remaining open items (from the 2026-10-10 review)
 - **A7** — ✅ Resolved 2026-10-29: `aggregation.recompute_stale_summaries` +
