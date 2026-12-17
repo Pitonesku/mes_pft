@@ -1656,7 +1656,8 @@ def update_report(
             changed_fields.append(key)
             old_values[key] = str(old_val) if old_val is not None else None
             new_values[key] = str(value) if value is not None else None
-            setattr(db_report, key, value)
+            # 'po_number' is the legacy API key of the mo_number column.
+            setattr(db_report, "mo_number" if key == "po_number" else key, value)
 
     if changed_fields:
         db_report.is_modified_manually = True

@@ -34,6 +34,15 @@ class ReportMoNumberTests(unittest.TestCase):
         _, report = self._build({"po_number": " 2612/135 "})
         self.assertEqual(report.mo_number, "2612/135")
 
+    def test_po_number_alias_is_read_only(self):
+        # Writing through the alias caused the overwrite; it must stay read-only.
+        report = models.ProductionReport(mo_number="2612/135")
+        self.assertEqual(report.po_number, "2612/135")
+        with self.assertRaises(AttributeError):
+            report.po_number = "X"
+        with self.assertRaises(AttributeError):
+            models.PurchaseOrder().po_number = "X"
+
 
 if __name__ == "__main__":
     unittest.main()

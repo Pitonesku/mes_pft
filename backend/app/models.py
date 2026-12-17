@@ -214,12 +214,13 @@ class PurchaseOrder(Base):
     # --- Legacy alias: po_number (old API/tablet surface kept for compatibility) -
     @property
     def po_number(self) -> str:
-        """Legacy alias of the ``mo_number`` column (old APKs/API keys)."""
+        """Read-only legacy alias of ``mo_number`` (API key ``po_number``).
+
+        No setter on purpose: writing through the alias let a later
+        ``mo_number=None`` silently overwrite it (reports lost their MO).
+        """
         return self.mo_number
 
-    @po_number.setter
-    def po_number(self, value: str) -> None:
-        self.mo_number = value
 
 class ProductionReport(Base):
     __tablename__ = "production_reports"
@@ -236,9 +237,6 @@ class ProductionReport(Base):
     def po_number(self) -> str:
         return self.mo_number
 
-    @po_number.setter
-    def po_number(self, value: str) -> None:
-        self.mo_number = value
     boxes_produced = Column(Integer)
     quarantine_boxes = Column(Integer, nullable=False, default=0)  # finished boxes pending engineering inspection
     waste_kg = Column(Float)
