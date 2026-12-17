@@ -24,7 +24,8 @@ class KioskQualityScreen extends StatefulWidget {
 }
 
 class _KioskQualityScreenState extends State<KioskQualityScreen> {
-  static const List<String> _machines = ['M1', 'M2'];
+  // Loaded from the server (combiners included); M1 / M2 until it answers.
+  List<String> _machines = ['M1', 'M2'];
   late String _machine;
   String _windowType = 'rods';
   int _windowValue = 50;
@@ -42,8 +43,9 @@ class _KioskQualityScreenState extends State<KioskQualityScreen> {
   @override
   void initState() {
     super.initState();
-    _machine =
-        _machines.contains(widget.initialMachine) ? widget.initialMachine : 'M1';
+    _machine = widget.initialMachine;
+    if (!_machines.contains(_machine)) _machines = [..._machines, _machine];
+    _loadMachines();
     _loadLayout();
     _load();
     _syncPolling();
@@ -53,6 +55,20 @@ class _KioskQualityScreenState extends State<KioskQualityScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadMachines() async {
+    final rows = await ApiService.fetchMachines();
+    if (!mounted || rows == null) return;
+    final names = rows
+        .whereType<Map>()
+        .where((m) => m['is_inactive'] != true && m['name'] != null)
+        .map((m) => m['name'].toString())
+        .toList()
+      ..sort();
+    if (names.isEmpty) return;
+    if (!names.contains(_machine)) names.add(_machine);
+    setState(() => _machines = names);
   }
 
   Future<void> _loadLayout() async {

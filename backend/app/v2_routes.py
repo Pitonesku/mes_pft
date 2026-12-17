@@ -3165,6 +3165,26 @@ def _machine_manual_test_config(machine: models.Machine) -> Dict[str, Any]:
     }
 
 
+@router.get("/floor/now")
+def floor_now(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    """'Floor now' cards: every machine's open shift, operator, MO and quality (managers)."""
+    _require_supervisor(current_user)
+    from app.services import floor_now as fn
+    return fn.floor_now(db)
+
+
+@router.get("/floor/machines/{machine_id}")
+def floor_machine(machine_id: int, db: Session = Depends(get_db),
+                  current_user: models.User = Depends(get_current_user)):
+    """One machine: the card plus the shift's runs, manual checks and reports."""
+    _require_supervisor(current_user)
+    from app.services import floor_now as fn
+    detail = fn.machine_detail(db, machine_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Machine not found")
+    return detail
+
+
 @router.get("/machines/{machine_id}/active-shift")
 def machine_active_shift(machine_id: int, db: Session = Depends(get_db)):
     """The open shift on this machine (for tablet re-attach after an app update).

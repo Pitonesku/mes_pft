@@ -1994,6 +1994,43 @@ class ApiService {
     }
   }
 
+  /// "Floor now": one card per machine (open shift, operator, MO, quality,
+  /// alarms). Managers / admins only.
+  static Future<Map<String, dynamic>?> fetchFloorNow() async {
+    try {
+      final response = await _httpClient
+          .get(Uri.parse('$effectiveBaseUrl/v2/floor/now'), headers: _authHeaders())
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      _fail(response.statusCode, _detailFrom(response.body));
+      return null;
+    } catch (e) {
+      AppLog.e("fetchFloorNow error: $e");
+      _fail(null, e.toString());
+      return null;
+    }
+  }
+
+  /// One machine of "Floor now" with the shift's runs, manual checks and reports.
+  static Future<Map<String, dynamic>?> fetchFloorMachine(int machineId) async {
+    try {
+      final response = await _httpClient
+          .get(Uri.parse('$effectiveBaseUrl/v2/floor/machines/$machineId'), headers: _authHeaders())
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      _fail(response.statusCode, _detailFrom(response.body));
+      return null;
+    } catch (e) {
+      AppLog.e("fetchFloorMachine error: $e");
+      _fail(null, e.toString());
+      return null;
+    }
+  }
+
   /// Shift with its runs (`runs[]`, each with machine_id / mo_ref / status).
   static Future<Map<String, dynamic>?> fetchShiftDetail(int shiftId) async {
     try {

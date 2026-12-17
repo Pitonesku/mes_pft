@@ -115,6 +115,8 @@ def build_main_keyboard(db_user: dict, kwargs: dict) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📦 Orders", callback_data="orders")],
         [InlineKeyboardButton(text="📊 Reports", callback_data="reports")],
     ]
+    if _is_reminder_recipient(db_user) or _can_manage_users(kwargs):
+        buttons.append([InlineKeyboardButton(text="🏭 Floor now", callback_data="floor_now")])
     if _is_reminder_recipient(db_user):
         buttons.append([InlineKeyboardButton(text="📋 My to-do", callback_data="my_todo")])
     if _can_manage_users(kwargs):
@@ -605,6 +607,25 @@ async def _admin_only(callback: CallbackQuery, kwargs: dict) -> bool:
         return True
     await callback.answer("Admins only.", show_alert=True)
     return False
+
+
+@router.callback_query(F.data == "floor_now")
+async def cb_floor_now(callback: CallbackQuery, **kwargs):
+    """Open shifts, operators, MOs and quality on every machine (managers / admins)."""
+    db_user = kwargs.get("db_user") or {}
+    await callback.answer()
+    if not (_is_reminder_recipient(db_user) or _can_manage_users(kwargs)):
+        await callback.message.answer("Not available for your role.")
+        return
+    from app.services import floor_now as fn
+    db = SessionLocal()
+    try:
+        text = fn.telegram_text(db)
+    finally:
+        db.close()
+    await callback.message.answer(text, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🔄 Refresh", callback_data="floor_now")],
+                         [InlineKeyboardButton(text="🔙 Main Menu", callback_data="main_menu")]]))
 
 
 @router.callback_query(F.data == "my_todo")

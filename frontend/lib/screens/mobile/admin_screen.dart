@@ -10,6 +10,7 @@ import '../../api_service.dart';
 import '../../widgets/sync_button.dart';
 import 'audit_screen.dart';
 import 'about_screen.dart';
+import 'floor_now_screen.dart';
 import '../server_config_screen.dart';
 import 'log_viewer_screen.dart';
 import '../../widgets/app_status_banner.dart';
@@ -67,6 +68,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              _buildMenuCard(
+                "Floor now",
+                "Open shifts, operators, orders and quality on every machine",
+                Icons.factory_outlined,
+                Colors.teal,
+                () => Navigator.push(context, MaterialPageRoute(builder: (c) => const FloorNowScreen())),
+              ),
               _buildMenuCard(
                 "Fill Production Report",
                 "Submit shift data as yourself",
