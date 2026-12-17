@@ -6,8 +6,9 @@ from __future__ import annotations
 import io
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import models
@@ -271,6 +272,21 @@ def dispatch_pending(
     return dispatched
 
 
+# A run shorter than this with no report of its own is an MO toggle (operator
+# switched the order and back), not production: nothing to post.
+SHORT_RUN_MINUTES = 10
+
+
+class NothingToPost(Exception):
+    """The run has no production of its own to post to Odoo.
+
+    Either it is a short MO toggle without a report, or another run of the same
+    MO in the same shift carries the report (the quantity is posted once, with
+    that run). The dispatcher marks the run synced without writing to Odoo, so
+    such runs no longer block the shift's outbox item.
+    """
+
+
 class AwaitingVerification(Exception):
     """Raised when a run has no approved production report yet.
 
@@ -324,8 +340,10 @@ def _verified_reports(session: Session, db_run) -> List[Any]:
     if end is not None:
         query = query.filter(models.ProductionReport.submitted_at_utc <= end + timedelta(hours=12))
     reports = query.all()
+    reports = _not_owned_by_other_runs(session, db_run, reports)
 
     if not reports:
+        _raise_if_nothing_to_post(session, db_run, po_number)
         raise AwaitingVerification(f"no production report found for {po_number}")
     if any((r.verification_status or "pending") == "pending" for r in reports):
         raise AwaitingVerification(f"report for {po_number} awaits supervisor approval")
@@ -335,6 +353,46 @@ def _verified_reports(session: Session, db_run) -> List[Any]:
     if len(reports) == 1 and getattr(db_run, "report_id", None) is None:
         db_run.report_id = reports[0].id  # unambiguous match -> persist the link
     return approved
+
+
+def _not_owned_by_other_runs(session: Session, db_run, reports: List[Any]) -> List[Any]:
+    """Drop reports that belong to another run.
+
+    The MO/machine/time fallback matches every run of the same MO in a shift to
+    the same report; posting it once per run would count its quantity twice.
+    """
+    if not reports:
+        return reports
+    ids = [r.id for r in reports]
+    claimed = {
+        rid for (rid,) in session.query(models.ProductionRun.report_id).filter(
+            models.ProductionRun.report_id.in_(ids),
+            models.ProductionRun.id != db_run.id,
+        )
+    }
+    return [
+        r for r in reports
+        if r.id not in claimed and getattr(r, "run_id", None) in (None, db_run.id)
+    ]
+
+
+def _raise_if_nothing_to_post(session: Session, db_run, po_number: str) -> None:
+    """Raise ``NothingToPost`` when a report-less run has no production of its own."""
+    started, ended = _utc_naive(db_run.started_at), _utc_naive(db_run.ended_at)
+    if started is not None and ended is not None and ended - started < timedelta(minutes=SHORT_RUN_MINUTES):
+        raise NothingToPost(f"run of {(ended - started).total_seconds() / 60:.1f} min without a report")
+    sibling = (
+        session.query(models.ProductionRun.id)
+        .filter(
+            models.ProductionRun.shift_id == db_run.shift_id,
+            models.ProductionRun.id != db_run.id,
+            func.btrim(models.ProductionRun.mo_ref) == (po_number or "").strip(),
+            models.ProductionRun.report_id.isnot(None),
+        )
+        .first()
+    )
+    if sibling is not None:
+        raise NothingToPost(f"the report of {po_number} in this shift belongs to run {sibling[0]}")
 
 
 def verified_produced_rods(session: Session, db_run) -> int:
@@ -464,6 +522,10 @@ def _dispatch_item(
                     "actions": list(client.actions),
                 })
                 client.actions.clear()
+        except NothingToPost as why:
+            db_run.odoo_sync_status = "synced"
+            logger.info("Run %s: nothing to post to Odoo (%s)", run_id, why)
+            continue
         except AwaitingVerification:
             raise
         except Exception as exc:  # noqa: BLE001
