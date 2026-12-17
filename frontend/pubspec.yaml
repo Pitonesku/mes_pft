@@ -60,6 +60,7 @@ dependencies:
 
   # Bug report attachments (gallery/photo on Android, file input on web)
   image_picker: ^1.1.2
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:

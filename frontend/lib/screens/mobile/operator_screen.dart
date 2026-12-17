@@ -24,6 +24,7 @@ import 'dart:math';
 import 'package:production_app/utils/snack.dart';
 import 'package:production_app/utils/shift_date.dart';
 import 'package:production_app/utils/report_checks_local.dart';
+import 'package:production_app/widgets/barcode_scan.dart';
 
 /// Result of the "Change MO" dialog.
 class _SwitchInput {
@@ -1318,10 +1319,6 @@ class _ReportPageState extends State<ReportPage> {
     return DateTime(now.year, now.month, now.day, hour, minute);
   }
 
-  bool _crossesMidnight(DateTime start, DateTime end) {
-    return end.isBefore(start);
-  }
-
   String _getShiftDateString() {
     if (_originalReportDate != null && _originalReportDate!.isNotEmpty) {
       return _originalReportDate!;
@@ -2514,6 +2511,7 @@ class _ReportPageState extends State<ReportPage> {
                         controller: e.value.batch,
                         decoration: fieldStyle.copyWith(
                           hintText: "Optional",
+                          suffixIcon: ScanSuffixButton(controller: e.value.batch),
                         ),
                       ),
                     );
@@ -3383,7 +3381,9 @@ class _ReportPageState extends State<ReportPage> {
                 "Batch # (box label)",
                 TextFormField(
                   controller: item.batch,
-                  decoration: fieldStyle,
+                  decoration: fieldStyle.copyWith(
+                    suffixIcon: ScanSuffixButton(controller: item.batch),
+                  ),
                   validator: _reqValidator,
                 ),
               );
