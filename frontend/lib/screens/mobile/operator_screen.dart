@@ -23,6 +23,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:production_app/utils/snack.dart';
 import 'package:production_app/utils/shift_date.dart';
+import 'package:production_app/utils/report_checks_local.dart';
 
 /// Result of the "Change MO" dialog.
 class _SwitchInput {
@@ -71,6 +72,8 @@ class _ReportPageState extends State<ReportPage> {
   Shift? _selectedShift;
   Machine? _selectedMachine;
   PurchaseOrder? _selectedPO;
+  // The operator saw plausibility warnings and chose to send the values as-is.
+  bool _checksAcknowledged = false;
   ShiftContext? _activeShift;
 
   // Field controllers
@@ -1467,6 +1470,7 @@ class _ReportPageState extends State<ReportPage> {
       "machine_name": _selectedMachine?.name ?? "Unknown",
       "operator_name": widget.operator.name,
       "po_number": _selectedPO?.poNumber ?? "Unknown",
+      "checks_acknowledged": _checksAcknowledged ? true : null,
       "lot_number": _lotController.text,
       "box_type": int.tryParse(_boxTypeController.text) ?? 0,
       "diameter": double.tryParse(_diameterController.text) ?? 0.0,
@@ -1714,6 +1718,8 @@ class _ReportPageState extends State<ReportPage> {
       );
       return;
     }
+
+    if (!await _reviewPlausibilityChecks()) return;
 
     bool confirm =
         await showDialog(
@@ -2018,6 +2024,58 @@ class _ReportPageState extends State<ReportPage> {
       }
     }
     return false;
+  }
+
+  /// Shows the plausibility warnings (server rules, or the offline subset).
+  /// Returns false when the operator wants to fix the values first.
+  Future<bool> _reviewPlausibilityChecks() async {
+    final payload = _buildReportPayload();
+    final messages = await ApiService.checkReport(payload) ?? localReportChecks(payload);
+    if (!mounted) return false;
+    if (messages.isEmpty) {
+      _checksAcknowledged = false;
+      return true;
+    }
+    final sendAnyway = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.warning_amber_rounded, color: Colors.amber.shade700, size: 40),
+        title: const Text('Please check these values'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final m in messages)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('•  '),
+                    Expanded(child: Text(m)),
+                  ]),
+                ),
+              const SizedBox(height: 4),
+              Text('If the values are correct, you can send the report. '
+                  'The manager will see these notes.',
+                  style: TextStyle(fontSize: 13, color: context.textMuted)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('VALUES ARE CORRECT'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('FIX'),
+          ),
+        ],
+      ),
+    );
+    _checksAcknowledged = sendAnyway == true;
+    return _checksAcknowledged;
   }
 
   Future<void> _submitReport({bool? closeShiftOverride}) async {

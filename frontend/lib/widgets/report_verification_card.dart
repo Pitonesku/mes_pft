@@ -1,6 +1,7 @@
 // lib/widgets/report_verification_card.dart
 // Shared verification controls for production reports (used by the side drawer
 // and the full-page report view).
+import 'report_checks.dart';
 import 'package:flutter/material.dart';
 
 import '../api_service.dart';
@@ -155,6 +156,7 @@ class _ReportVerificationCardState extends State<ReportVerificationCard> {
           Text('by ${report['verified_by']}',
               style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ]),
+      ReportChecksPanel(report: report),
       if (status == 'edited' && report['edited_by'] != null) ...[
         const SizedBox(height: 6),
         Text(

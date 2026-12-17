@@ -143,6 +143,29 @@ class ApiService {
   /// Submit a production report. Returns the server-side report id on success
   /// (also when the server reports a duplicate, in which case the existing id is
   /// returned so the caller can still link the PDF), or null on failure/offline.
+  /// Plausibility warnings for a report before it is sent
+  /// (POST /reports/check). Returns null when the server cannot be reached.
+  static Future<List<String>?> checkReport(Map<String, dynamic> reportData) async {
+    try {
+      final response = await _httpClient
+          .post(
+            Uri.parse('$effectiveBaseUrl/reports/check'),
+            headers: _authHeaders(),
+            body: jsonEncode(reportData),
+          )
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      final checks = (body is Map ? body['checks'] : null) as List?;
+      return [
+        for (final c in checks ?? const [])
+          if (c is Map && c['message'] != null) c['message'].toString(),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<int?> submitProductionReport(
     Map<String, dynamic> reportData,
   ) async {

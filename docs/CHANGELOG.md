@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.2.2+65 — 2026-12-17 — Plausibility checks; MO number and night-shift date fixes
+
+- **Plausibility checks (soft warnings, never a block).** Before the preview, the tablet shows "Please check these values" when a rule fires; the operator chooses FIX or VALUES ARE CORRECT. Rules (`backend/app/services/report_checks.py`, calibrated on production data, ~14 % of reports): machine counter vs produced rods differ > 6 % (missing/extra digit), efficiency outside 20-100 %, acetate/paper use vs the product norm, waste vs the machine norm, material stop > start, no MO. Offline the tablet uses the subset that needs no history (`lib/utils/report_checks_local.dart`). The saved report stores the warnings and whether the operator confirmed them (migration **0034**); the manager sees an "Attention" block above Approve/Reject, and the web report list shows an amber icon. `POST /api/reports/check` returns the warnings for a draft.
+- **Fix: reports lost their MO number** since 2.2.0 (migration 0030, 2026-11-02): the server overwrote the tablet's `po_number` with an empty `mo_number`, so the report was not linked to its run and the manager retyped the order (23 of 32 corrected reports in Nov-Dec).
+- **Fix: night-shift report date** now is the day the shift started (from the shift session); before it depended on whether the report was sent before or after 06:00.
+
 ## 2.2.2+64 — 2026-12-17 — Pop-up messages no longer pile up
 
 - Tapping a button several times (e.g. Test Connection) queued one SnackBar per tap, each ~4 s, so messages hung on screen for a long time. Every SnackBar now goes through `replaceSnackBar()` (`lib/utils/snack.dart`): it clears the queue and the current message, so only the latest one is shown. All 96 call sites switched; regression test `test/snack_test.dart`.

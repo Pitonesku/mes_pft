@@ -4,6 +4,7 @@
 // Clicking a row opens a detail side-panel with all report fields.
 // All columns are sortable. Search bar searches across all columns.
 // Batch archive: select multiple rows with checkboxes, then click "Archive selected".
+import '../../widgets/report_checks.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../models.dart';
@@ -339,6 +340,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 ReportStatusChip(r['status'] ?? 'original'),
                                 const SizedBox(width: 4),
                                 ReportVerificationDot(r['verification_status']?.toString() ?? 'pending'),
+                                ReportChecksIcon(report: Map<String, dynamic>.from(r)),
                               ])),
                           ],
                         );
