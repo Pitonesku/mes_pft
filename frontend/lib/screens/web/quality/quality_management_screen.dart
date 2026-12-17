@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../api_service.dart';
 import '../../../app_state.dart';
 import '../../../models.dart';
+import 'package:production_app/utils/snack.dart';
 
 class QualityManagementScreen extends StatefulWidget {
   final User user;
@@ -115,7 +116,7 @@ class _NcrTabState extends State<_NcrTab> {
     if (ok == true) {
       final err = await ApiService.closeNcr(ncr.id, remarksC.text.trim());
       if (err != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+        ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(err)));
       }
       await _reload();
     }
@@ -124,7 +125,7 @@ class _NcrTabState extends State<_NcrTab> {
   Future<void> _reopen(Ncr ncr) async {
     final err = await ApiService.reopenNcr(ncr.id);
     if (err != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(err)));
     }
     await _reload();
   }
@@ -293,7 +294,7 @@ class _NcrCreateDialogState extends State<_NcrCreateDialog> {
                   if (!mounted) return;
                   if (ncr == null) {
                     setState(() => _saving = false);
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(context).replaceSnackBar(
                       const SnackBar(content: Text('Failed to create NCR (permission or server error)')),
                     );
                     return;
@@ -397,9 +398,9 @@ class _QuarantineTabState extends State<_QuarantineTab> {
     );
     if (!mounted) return;
     if (err != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(err)));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         SnackBar(content: Text('${isScrap ? 'Scrap' : 'Release'} submitted')),
       );
     }

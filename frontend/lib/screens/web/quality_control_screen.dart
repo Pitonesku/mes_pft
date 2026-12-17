@@ -9,6 +9,7 @@ import '../../core/app_navigation.dart';
 import '../../models.dart';
 import '../../widgets/quality_control_chart.dart';
 import '../../widgets/quality_report_dialog.dart';
+import 'package:production_app/utils/snack.dart';
 
 /// One entry of the unified Shift dropdown: All, a fixed factory window
 /// (06-14 / 14-22 / 22-06) or a concrete shift session.
@@ -526,7 +527,7 @@ class _QualityControlScreenState extends State<QualityControlScreen> {
     );
     if (!mounted) return;
     if (d == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to load report data')));
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(content: Text('Failed to load report data')));
       return;
     }
     final machines = (d['active_machines'] as List<dynamic>?) ?? const [];

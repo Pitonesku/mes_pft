@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../../api_service.dart';
 import '../../core/app_version_info.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ProfileScreen extends StatefulWidget {
   final User user;
@@ -75,7 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     if (success) {
       _oldPassC.clear(); _newPassC.clear(); _confPassC.clear();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
         content: Text('Profile updated successfully'),
         backgroundColor: Colors.green));
     } else {
@@ -84,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(msg), backgroundColor: Colors.red));
   }
 

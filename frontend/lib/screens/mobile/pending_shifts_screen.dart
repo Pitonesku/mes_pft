@@ -10,6 +10,7 @@ import '../../api_service.dart';
 import '../../local_db.dart';
 import '../../models.dart';
 import 'operator_screen.dart';
+import 'package:production_app/utils/snack.dart';
 
 class PendingShiftsScreen extends StatefulWidget {
   final User operator;
@@ -57,7 +58,7 @@ class _PendingShiftsScreenState extends State<PendingShiftsScreen> {
       });
     }
     if (purged > 0 && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         SnackBar(content: Text('Removed $purged corrupted draft(s).')),
       );
     }
@@ -98,7 +99,7 @@ class _PendingShiftsScreenState extends State<PendingShiftsScreen> {
     final ok = await ApiService.completeShift(shiftId);
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok ? 'Shift finalized — report submitted' : 'Failed to finalize'),
     ));
     if (ok) _load();
@@ -115,7 +116,7 @@ class _PendingShiftsScreenState extends State<PendingShiftsScreen> {
     final ok = await ApiService.discardShift(s['id'] as int);
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok ? 'Shift discarded' : (ApiService.lastApiDetail ?? 'Failed to discard')),
     ));
     if (ok) _load();
@@ -130,7 +131,7 @@ class _PendingShiftsScreenState extends State<PendingShiftsScreen> {
     if (confirmed != true) return;
     await LocalDB.instance.deleteReport(d['id'] as int);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft deleted.')));
+    ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(content: Text('Draft deleted.')));
     _load();
   }
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../api_service.dart';
 import '../../models.dart';
+import 'package:production_app/utils/snack.dart';
 
 class RunsScreen extends StatefulWidget {
   final User user;
@@ -370,7 +371,7 @@ class _ShiftDetailState extends State<_ShiftDetail> {
     if (!mounted) return;
     if (reason.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Reason is mandatory')));
+          .replaceSnackBar(const SnackBar(content: Text('Reason is mandatory')));
       return;
     }
     final result = await ApiService.reassignRun(
@@ -381,10 +382,10 @@ class _ShiftDetailState extends State<_ShiftDetail> {
     if (!mounted) return;
     if (result != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Run reassigned')));
+          .replaceSnackBar(const SnackBar(content: Text('Run reassigned')));
       widget.onChanged();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
           SnackBar(content: Text(ApiService.lastApiDetail ?? 'Reassign failed')));
     }
   }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../../app_state.dart';
 import '../../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 class MaterialsScreen extends StatefulWidget {
   final User user;
@@ -133,7 +134,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                 if (success) await AppData.loadDataFromServer(forceSync: true);
                 setState(() => _loading = false);
                 if (ctx.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
                     content: Text(success ? 'Saved successfully' : 'Error saving material'),
                     backgroundColor: success ? Colors.green : Colors.red));
                   Navigator.pop(ctx, success);
@@ -172,7 +173,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                 if (success) await AppData.loadDataFromServer(forceSync: true);
                 setState(() => _loading = false);
                 if (ctx.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
                     content: Text(success ? 'Deleted' : 'Delete failed'),
                     backgroundColor: success ? Colors.green : Colors.red));
                   Navigator.pop(ctx, success);

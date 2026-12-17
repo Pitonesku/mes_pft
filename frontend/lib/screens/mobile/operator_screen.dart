@@ -21,6 +21,7 @@ import '../../utils/logger.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:math';
+import 'package:production_app/utils/snack.dart';
 
 /// Result of the "Change MO" dialog.
 class _SwitchInput {
@@ -374,7 +375,7 @@ class _ReportPageState extends State<ReportPage> {
 
   void _toast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _promptStartShift() async {
@@ -867,7 +868,7 @@ class _ReportPageState extends State<ReportPage> {
       _calculateProductionLog();
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       const SnackBar(
         content: Text('Data copied from previous report. Please fill in shift & production details.'),
         backgroundColor: Colors.deepPurple,
@@ -1420,7 +1421,7 @@ class _ReportPageState extends State<ReportPage> {
         existingId: _currentDraftId,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(
           const SnackBar(
             content: Text("✅ Draft saved successfully!"),
             backgroundColor: Colors.blue,
@@ -1428,7 +1429,7 @@ class _ReportPageState extends State<ReportPage> {
         );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         SnackBar(
           content: Text("❌ Error saving draft: $e"),
           backgroundColor: Colors.red,
@@ -1697,7 +1698,7 @@ class _ReportPageState extends State<ReportPage> {
   Future<void> _showPreviewAndSubmit() async {
     if (_isSubmitting || _isSaving) return;
     if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(
           content: Text("Please fill all required fields correctly!"),
           backgroundColor: Colors.red,
@@ -1706,7 +1707,7 @@ class _ReportPageState extends State<ReportPage> {
       return;
     }
     if (_isCombined && _totalBaseRodBoxes <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(
           content: Text("Combined filter: enter the base-rod boxes used."),
           backgroundColor: Colors.red,
@@ -2024,7 +2025,7 @@ class _ReportPageState extends State<ReportPage> {
     if (_isSubmitting) return;
     // Валидация формы
     if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(
           backgroundColor: Colors.red,
           content: Text('Please fix form errors before submitting.'),
@@ -2035,7 +2036,7 @@ class _ReportPageState extends State<ReportPage> {
 
     // Обновим расчёт для всех материалов и проверим отрицательные значения
     if (_hasNegativeMaterials()) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(
           backgroundColor: Colors.red,
           content: Text(
@@ -2052,7 +2053,7 @@ class _ReportPageState extends State<ReportPage> {
 
     if (_editingSourceId == null &&
         AppData.submittedReports.contains(uniqueKey)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(
           backgroundColor: Colors.red,
           content: Text("Error: Report already submitted!"),
@@ -2208,7 +2209,7 @@ class _ReportPageState extends State<ReportPage> {
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).replaceSnackBar(
             const SnackBar(
               content: Text("✅ Sent to server!"),
               backgroundColor: Colors.green,
@@ -2236,7 +2237,7 @@ class _ReportPageState extends State<ReportPage> {
         }
         AppData.submittedReports.add(uniqueKey);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).replaceSnackBar(
             const SnackBar(
               content: Text("⚠️ Report not sent. Saved to local queue."),
               backgroundColor: Colors.orange,

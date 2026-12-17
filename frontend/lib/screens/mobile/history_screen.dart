@@ -14,6 +14,7 @@ import '../../widgets/dev_banner.dart';
 import 'operator_screen.dart';
 import '../../sync_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:production_app/utils/snack.dart';
 
 class HistoryScreen extends StatefulWidget {
   final User operator;
@@ -168,7 +169,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             icon: const Icon(Icons.sync),
             tooltip: "Force Sync",
             onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.of(context).replaceSnackBar(
                 const SnackBar(content: Text("Syncing with server...")),
               );
               await SyncManager.syncReports();
@@ -552,7 +553,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     if (context.mounted) {
                       Navigator.pop(context);
                       _loadHistory();
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(context).replaceSnackBar(
                         const SnackBar(content: Text("Draft deleted")),
                       );
                     }
@@ -791,7 +792,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       await file.writeAsBytes(pdfBytes);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(
           SnackBar(
             content: Text('✅ PDF saved: $fileName'),
             backgroundColor: Colors.green,
@@ -801,7 +802,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(
           SnackBar(content: Text('❌ Error saving PDF: $e'), backgroundColor: Colors.red),
         );
       }

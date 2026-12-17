@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'api_service.dart';
 import 'utils/logger.dart';
+import 'package:production_app/utils/snack.dart';
 
 class UpdateChecker {
   static String get _baseUrl => ApiService.baseUrl;
@@ -68,7 +69,7 @@ class UpdateChecker {
 
       if (!hasNewerVersion) {
         if (manual && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
             content: Text('✅ You have the latest version (v$currentVersion, build $currentBuild)'),
           ));
         }
@@ -262,7 +263,7 @@ class UpdateChecker {
 
   static void _showError(BuildContext context, String message) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       SnackBar(
         content: Text('❌ $message'),
         backgroundColor: Colors.red,
@@ -273,7 +274,7 @@ class UpdateChecker {
 
   static void _showSuccess(BuildContext context, String message) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       SnackBar(
         content: Text('✅ $message'),
         backgroundColor: Colors.green,

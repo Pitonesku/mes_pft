@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../models.dart';
 import '../../app_state.dart';
+import 'package:production_app/utils/snack.dart';
 
 class MachineShiftSetupScreen extends StatefulWidget {
   const MachineShiftSetupScreen({super.key});
@@ -53,7 +54,7 @@ class _MachineShiftSetupScreenState extends State<MachineShiftSetupScreen> {
                     await AppData.enqueueSetupChange('machine', 'delete', m.toJson(), oldName: m.name);
                     bool synced = await AppData.syncPendingSetupChanges();
                     if (!synced && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(context).replaceSnackBar(
                         const SnackBar(
                           content: Text("Deleted locally, will sync when online"),
                           backgroundColor: Colors.orange,
@@ -120,7 +121,7 @@ class _MachineShiftSetupScreenState extends State<MachineShiftSetupScreen> {
 
               if (ctx.mounted) Navigator.pop(ctx);
               if (!synced && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(context).replaceSnackBar(
                   const SnackBar(
                     content: Text("Machine saved locally, will sync when online"),
                     backgroundColor: Colors.orange,
@@ -165,7 +166,7 @@ class _MachineShiftSetupScreenState extends State<MachineShiftSetupScreen> {
                     await AppData.enqueueSetupChange('shift', 'delete', s.toJson(), oldName: s.name);
                     bool synced = await AppData.syncPendingSetupChanges();
                     if (!synced && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(context).replaceSnackBar(
                         const SnackBar(
                           content: Text("Deleted locally, will sync when online"),
                           backgroundColor: Colors.orange,
@@ -208,7 +209,7 @@ class _MachineShiftSetupScreenState extends State<MachineShiftSetupScreen> {
             if (nameC.text.isEmpty) return;
 
             if (_checkOverlap(startC.text, endC.text, s)) {
-              ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.of(context).replaceSnackBar(
                 const SnackBar(content: Text("Error: Shifts overlap!"), backgroundColor: Colors.red)
               );
               return;
@@ -235,7 +236,7 @@ class _MachineShiftSetupScreenState extends State<MachineShiftSetupScreen> {
 
               if (ctx.mounted) Navigator.pop(ctx);
               if (!synced && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(context).replaceSnackBar(
                   const SnackBar(
                     content: Text("Shift saved locally, will sync when online"),
                     backgroundColor: Colors.orange,

@@ -11,6 +11,7 @@ import '../../api_service.dart';
 import '../../widgets/resizable_panel.dart';
 import '../../widgets/report_detail_panel.dart';
 import '../../widgets/report_verification_card.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ReportsScreen extends StatefulWidget {
   final User user;
@@ -107,7 +108,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       }
     });
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
         content: Text('Archived $success item(s)'),
         backgroundColor: success > 0 ? Colors.green : Colors.red));
     }
@@ -127,13 +128,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if (idx != -1) _reports[idx]['is_archived'] = !currentlyArchived;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
           content: Text(!currentlyArchived ? 'Report archived' : 'Report unarchived'),
           backgroundColor: Colors.green));
       }
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
           content: Text('Failed to update archive status'),
           backgroundColor: Colors.red));
       }

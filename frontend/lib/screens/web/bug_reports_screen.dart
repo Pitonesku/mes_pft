@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../api_service.dart';
 import '../../models.dart';
+import 'package:production_app/utils/snack.dart';
 
 class BugReportsScreen extends StatefulWidget {
   final User user;
@@ -56,7 +57,7 @@ class _BugReportsScreenState extends State<BugReportsScreen> {
     final r = await ApiService.resolveBugReport(id, status: status, note: note);
     if (!mounted) return;
     if (r == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
           SnackBar(content: Text('Failed: ${ApiService.lastApiDetail ?? 'unknown error'}')));
     }
     await _reload();

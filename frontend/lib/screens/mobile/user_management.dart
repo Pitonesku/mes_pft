@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../models.dart';
 import '../../app_state.dart';
+import 'package:production_app/utils/snack.dart';
 import '../../api_service.dart'; // Добавлен импорт API
 
 class UserManagementScreen extends StatefulWidget {
@@ -117,7 +118,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     }
                   });
                   if (ctx.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(context).replaceSnackBar(
                       SnackBar(
                         content: Text(user == null ? "User created successfully" : "User updated successfully"),
                         backgroundColor: Colors.green,
@@ -127,7 +128,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   }
                 } else {
                   if (ctx.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(context).replaceSnackBar(
                       const SnackBar(content: Text("Server Error: User data not saved"), backgroundColor: Colors.red)
                     );
                   }
@@ -151,7 +152,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   void _deleteUser(User user) {
     if (user.role == UserRole.superAdmin) {
-       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Cannot delete SuperAdmin")));
+       ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(content: Text("Cannot delete SuperAdmin")));
        return;
     }
     // Здесь в идеале тоже должен быть ApiService.deleteUser, если он есть на сервере

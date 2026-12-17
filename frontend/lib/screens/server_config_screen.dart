@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../api_service.dart';
 import 'auth_screen.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ServerConfigScreen extends StatefulWidget {
   final bool editMode;
@@ -81,7 +82,7 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
     setState(() => _isSaving = false);
 
     // Show confirmation snackbar.
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       SnackBar(
         content: Text('Server configured: $baseUrl'),
         backgroundColor: Colors.green,
@@ -104,7 +105,7 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
     final ip = _ipController.text.trim();
     final port = _portController.text.trim();
     if (ip.isEmpty || port.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
         content: Text('Enter IP and port first.'),
         backgroundColor: Colors.orange,
       ));
@@ -115,7 +116,7 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
     final ok = await ApiService.testConnectionUrl(baseUrl);
     if (!mounted) return;
     setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok
           ? 'Connection OK: $baseUrl'
           : 'Could not reach $baseUrl - check IP, port and network.'),

@@ -13,6 +13,7 @@ import '../../dashboard/dashboard_layout.dart';
 import '../../dashboard/widget_config_dialogs.dart';
 import '../../dashboard/widget_registry.dart';
 import '../../models.dart';
+import 'package:production_app/utils/snack.dart';
 
 class DashboardScreen extends StatefulWidget {
   final User user;
@@ -82,7 +83,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _saveLayout() async {
     await DashboardLayoutStore.save(widget.user.name, _layout);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       const SnackBar(content: Text('Dashboard layout saved')),
     );
   }

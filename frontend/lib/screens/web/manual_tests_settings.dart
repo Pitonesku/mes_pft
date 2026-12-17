@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ManualTestsSettings extends StatefulWidget {
   const ManualTestsSettings({super.key});
@@ -102,7 +103,7 @@ class _ManualTestsSettingsState extends State<ManualTestsSettings> {
         autoMeasurementMismatchEnabled: _mismatchEnabled);
     if (!mounted) return;
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok == null ? 'Failed to save manual tests' : 'Manual tests saved'),
     ));
   }

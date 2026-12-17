@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../file_logger.dart';
+import 'package:production_app/utils/snack.dart';
 
 /// Screen to view and manage logs on the tablet
 class LogViewerScreen extends StatefulWidget {
@@ -173,7 +174,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
               fileLogger.clearLogs();
               Navigator.pop(context);
               _refreshLogs();
-              ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.of(context).replaceSnackBar(
                 const SnackBar(content: Text('✅ Logs cleared')),
               );
             },

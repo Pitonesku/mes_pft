@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../api_service.dart';
 import 'odoo_review_dialogs.dart';
+import 'package:production_app/utils/snack.dart';
 
 class OdooSyncScreen extends StatefulWidget {
   const OdooSyncScreen({super.key});
@@ -62,7 +63,7 @@ Widget _card(String title, List<Widget> children) => Card(
     );
 
 void _snack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(message)));
 }
 
 Widget _errorBanner(String message) => Card(

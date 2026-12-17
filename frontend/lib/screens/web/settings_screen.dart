@@ -9,6 +9,7 @@ import '../../theme/theme_presets.dart';
 import 'manual_tests_settings.dart';
 import 'odoo_sync_screen.dart';
 import 'station_profiles_screen.dart';
+import 'package:production_app/utils/snack.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -74,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'dia_sd_fail': _p(_diaFail),
     });
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(r == null ? 'Failed to save settings' : 'Settings saved'),
     ));
   }

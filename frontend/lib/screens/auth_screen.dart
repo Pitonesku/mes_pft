@@ -15,6 +15,7 @@ import 'server_config_screen.dart';
 import '../core/offline_auth.dart';
 import '../theme/theme_mode_button.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:production_app/utils/snack.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -177,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         if (mounted) {
           setState(() => _isLoadingData = false);
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).replaceSnackBar(
             SnackBar(
               content: const Text(
                 'Server unreachable. Log in online once on this device to enable offline access.'),
@@ -196,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // 3. Server is reachable but rejected the credentials.
       if (mounted) {
         setState(() => _isLoadingData = false);
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(
           const SnackBar(
             content: Text("Invalid Username or Password"),
             backgroundColor: Colors.redAccent,
@@ -207,7 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoadingData = false);
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(
           SnackBar(
             content: Text("Error: $e"), 
             backgroundColor: Colors.redAccent
@@ -239,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     setState(() => _isLoadingData = false);
     
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       SnackBar(
         content: Text(success ? "Data fully updated!" : "Server unreachable, using local cache."),
         backgroundColor: success ? Colors.green : Colors.orange,
@@ -263,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.of(context).replaceSnackBar(
                 const SnackBar(content: Text("Reset link sent!"), backgroundColor: Colors.green)
               );
             }, 

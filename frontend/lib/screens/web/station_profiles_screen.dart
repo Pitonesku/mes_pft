@@ -6,6 +6,7 @@ import '../../api_service.dart';
 import '../../core/csv_column_mapper.dart';
 import '../../core/download_bytes.dart';
 import '../../core/pick_text_file.dart';
+import 'package:production_app/utils/snack.dart';
 
 class StationProfilesScreen extends StatefulWidget {
   const StationProfilesScreen({super.key});
@@ -65,7 +66,7 @@ class _StationProfilesScreenState extends State<StationProfilesScreen> {
     if (ok != true) return;
     final success = await ApiService.deleteStationProfile(p['id']);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
         SnackBar(content: Text(success ? 'Station deleted' : 'Failed to delete station')));
     if (success) _load();
   }
@@ -106,7 +107,7 @@ class _StationProfilesScreenState extends State<StationProfilesScreen> {
 
     final ok = await ApiService.revokeStationKey(p['id']);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
         SnackBar(content: Text(ok ? 'Key revoked' : 'Failed to revoke key')));
     if (ok) _load();
   }
@@ -138,7 +139,7 @@ class _StationProfilesScreenState extends State<StationProfilesScreen> {
       _load();
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Failed to generate key')));
+          .replaceSnackBar(const SnackBar(content: Text('Failed to generate key')));
     }
   }
 
@@ -168,7 +169,7 @@ class _StationProfilesScreenState extends State<StationProfilesScreen> {
     final bytes = await ApiService.downloadStationAgentBundle(p['id']);
     if (!mounted) return;
     if (bytes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
           content: Text(
               'Failed to download bundle: ${ApiService.lastApiDetail ?? 'unknown error'}')));
       return;
@@ -421,7 +422,7 @@ class _StationProfileDialogState extends State<_StationProfileDialog> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (r == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
           content: Text('Failed to save: ${ApiService.lastApiDetail ?? 'unknown error'}')));
       return;
     }
@@ -459,7 +460,7 @@ class _StationProfileDialogState extends State<_StationProfileDialog> {
     final headerIdx = findHeaderRow(text, startRow);
     if (headerIdx == null) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
           content: Text('Could not find a column header row in the sample file.')));
       return;
     }
@@ -467,7 +468,7 @@ class _StationProfileDialogState extends State<_StationProfileDialog> {
     final mapping = mapHeaderToColumns(lines[headerIdx].split(',').toList());
     if (mapping.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
           content: Text('No recognizable columns found in the header row.')));
       return;
     }
@@ -478,7 +479,7 @@ class _StationProfileDialogState extends State<_StationProfileDialog> {
     });
     if (!mounted) return;
     final summary = mapping.entries.map((e) => '${e.key}=${e.value}').join(', ');
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
         SnackBar(content: Text('Mapped ${mapping.length} columns: $summary')));
   }
 

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 Color _stateColor(String state) => switch (state) {
       'open' => Colors.green,
@@ -147,7 +148,7 @@ class _OdooMoPickerDialogState extends State<OdooMoPickerDialog> {
     if (r != null) {
       Navigator.pop(context, 'linked');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
         content: Text('Link failed: ${ApiService.lastApiDetail ?? 'unknown error'}'),
       ));
     }
@@ -276,7 +277,7 @@ class _UnlinkedReviewDialogState extends State<UnlinkedReviewDialog> {
       );
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _link(Map<String, dynamic> row, Map<String, dynamic> cand) async {

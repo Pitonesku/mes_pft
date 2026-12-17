@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 class _Picked {
   final String name;
@@ -43,7 +44,7 @@ class _ReportBugDialogState extends State<ReportBugDialog> {
 
   void _snack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _pick() async {

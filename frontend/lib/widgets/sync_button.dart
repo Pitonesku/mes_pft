@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ActionSyncButton extends StatefulWidget {
   final Widget child;
@@ -65,10 +66,10 @@ class _ActionSyncButtonState extends State<ActionSyncButton> {
 
       if (success) {
         widget.onSuccess();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
             content: Text(widget.successMsg), backgroundColor: Colors.green));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
             content: Text(widget.errorMsg), backgroundColor: Colors.red));
       }
     } finally {

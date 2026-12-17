@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import 'package:intl/intl.dart';
 import '../models.dart';
 import '../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 /// Opens the full-screen report editor. Returns the PUT payload on save, or
 /// null when cancelled. Callers then invoke ApiService.updateReport with it.
@@ -622,14 +623,14 @@ class _ReportEditFormState extends State<_ReportEditForm> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
         content: Text('Please fix form errors before saving.'),
         backgroundColor: Colors.red,
       ));
       return;
     }
     if (_hasNegativeMaterials()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
         content: Text("Error: Material 'Stop' cannot be greater than 'Start'."),
         backgroundColor: Colors.red,
       ));

@@ -11,6 +11,7 @@ import '../../widgets/quality_report_dialog.dart';
 import '../../widgets/report_verification_card.dart';
 import '../../widgets/report_edit_form.dart';
 import '../../widgets/report_history_dialog.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ReportFullScreen extends StatefulWidget {
   final int reportId;
@@ -120,7 +121,7 @@ class _ReportFullScreenState extends State<ReportFullScreen> {
     );
     if (!mounted) return;
     if (d == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
           const SnackBar(content: Text('No quality data to print')));
       return;
     }
@@ -162,7 +163,7 @@ class _ReportFullScreenState extends State<ReportFullScreen> {
     if (payload == null || payload.isEmpty) return;
     final ok = await ApiService.updateReport(_currentId, payload);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok ? 'Report updated — re-verification required.' : 'Failed to update report.'),
       backgroundColor: ok ? Colors.green : Colors.red,
     ));

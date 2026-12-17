@@ -14,6 +14,7 @@ import '../web/ai_analysis_screen.dart';
 import '../server_config_screen.dart';
 import 'log_viewer_screen.dart';
 import '../../widgets/app_status_banner.dart';
+import 'package:production_app/utils/snack.dart';
 
 
 // --- ADMIN DASHBOARD ---
@@ -290,7 +291,7 @@ class _POListScreenState extends State<POListScreen> {
               if (po.id == null) {
                 // If PO does not have an ID yet, remove locally and warn the user.
                 setState(() => AppData.activePOs.remove(po));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(
                   content: Text("Order removed locally but not synced with server."),
                   backgroundColor: Colors.orange,
                 ));
@@ -301,12 +302,12 @@ class _POListScreenState extends State<POListScreen> {
               if (!mounted) return;
               if (deleted) {
                 setState(() => AppData.activePOs.remove(po));
-                ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(
+                ScaffoldMessenger.of(this.context).replaceSnackBar(const SnackBar(
                   content: Text("Order deleted successfully."),
                   backgroundColor: Colors.green,
                 ));
               } else {
-                ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(
+                ScaffoldMessenger.of(this.context).replaceSnackBar(const SnackBar(
                   content: Text("Failed to delete order on server."),
                   backgroundColor: Colors.red,
                 ));

@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../models.dart';
 import '../../update_checker.dart';
 import '../../theme/theme_mode_button.dart';
+import 'package:production_app/utils/snack.dart';
 
 class AboutScreen extends StatefulWidget {
   final User? currentUser;
@@ -345,7 +346,7 @@ class _AboutScreenState extends State<AboutScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.of(context).replaceSnackBar(
                 const SnackBar(
                   content: Text('📋 See CHANGELOG.md for detailed version history'),
                   duration: Duration(seconds: 3),

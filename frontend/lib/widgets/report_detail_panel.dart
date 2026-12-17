@@ -13,6 +13,7 @@ import 'quality_summary_card.dart';
 import 'report_verification_card.dart';
 import 'report_edit_form.dart';
 import 'report_history_dialog.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ReportDetailPanel extends StatelessWidget {
   final Map<String, dynamic> report;
@@ -209,7 +210,7 @@ class ReportDetailPanel extends StatelessWidget {
     if (id == null) return;
     final ok = await ApiService.updateReport(id, payload);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok ? 'Report updated — re-verification required.' : 'Failed to update report.'),
       backgroundColor: ok ? Colors.green : Colors.red,
     ));

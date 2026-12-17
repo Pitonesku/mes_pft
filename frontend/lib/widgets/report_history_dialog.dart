@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 Future<void> showReportHistoryDialog(
   BuildContext context,
@@ -91,7 +92,7 @@ class _ReportHistoryDialogState extends State<_ReportHistoryDialog> {
     final ok = await ApiService.revertReport(id);
     if (!mounted) return;
     setState(() => _reverting = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok
           ? 'Report restored to original.'
           : 'Failed to restore report.'),

@@ -7,6 +7,7 @@ import '../api_service.dart';
 import '../app_state.dart';
 import '../features/pdf_export/order_summary_pdf.dart';
 import '../models.dart';
+import 'package:production_app/utils/snack.dart';
 
 /// Chip showing the report's version status: original / edited / obsolete.
 class ReportStatusChip extends StatelessWidget {
@@ -86,7 +87,7 @@ class _ReportVerificationCardState extends State<ReportVerificationCard> {
     setState(() => _busy = false);
 
     final ok = result != null;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(ok
           ? 'Report ${action == 'approve' ? 'approved' : 'rejected'}.'
           : 'Verification failed.'),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../../app_state.dart';
 import '../../api_service.dart';
+import 'package:production_app/utils/snack.dart';
 
 class UsersScreen extends StatefulWidget {
   final User currentUser;
@@ -108,7 +109,7 @@ class _UsersScreenState extends State<UsersScreen> {
                 }
                 setState(() => _loading = false);
                 if (ctx.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
                     content: Text(success ? 'Saved successfully' : 'Error saving user'),
                     backgroundColor: success ? Colors.green : Colors.red));
                   Navigator.pop(ctx, success);

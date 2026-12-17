@@ -14,6 +14,7 @@ import '../../dashboard/dashboard_layout.dart';
 import '../../dashboard/quality/quality_config_dialogs.dart';
 import '../../dashboard/quality/quality_data.dart';
 import '../../dashboard/quality/quality_widget_registry.dart';
+import 'package:production_app/utils/snack.dart';
 
 class KioskQualityScreen extends StatefulWidget {
   final String initialMachine;
@@ -146,7 +147,7 @@ class _KioskQualityScreenState extends State<KioskQualityScreen> {
   Future<void> _saveLayout() async {
     await QualityLayoutStore.save(_machine, _layout);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(
       const SnackBar(content: Text('Dashboard layout saved')),
     );
   }

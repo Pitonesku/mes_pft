@@ -9,6 +9,7 @@ import '../../features/pdf_export/order_summary_pdf.dart';
 import '../../widgets/sync_button.dart';
 import '../../widgets/resizable_panel.dart';
 import '../../widgets/quality_report_dialog.dart';
+import 'package:production_app/utils/snack.dart';
 
 class OrdersScreen extends StatefulWidget {
   final User user;
@@ -146,7 +147,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       }
     });
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
         content: Text('Archived $success item(s)'),
         backgroundColor: success > 0 ? Colors.green : Colors.red));
     }
@@ -671,7 +672,7 @@ class _PoDetailPanelState extends State<_PoDetailPanel> {
                 onPressed: () async {
                   await ApiService.dispatchOdooNow();
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dispatched pending quantities to Odoo')));
+                  ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(content: Text('Dispatched pending quantities to Odoo')));
                 },
                 child: const Text('Push Pending Quantities', style: TextStyle(fontSize: 12)),
               ),
@@ -753,7 +754,7 @@ class _PoDetailPanelState extends State<_PoDetailPanel> {
     final d = await ApiService.fetchQualityData(poId: po.id, window: 'po');
     if (!mounted) return;
     if (d == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
           const SnackBar(content: Text('No quality data for this order')));
       return;
     }
@@ -789,7 +790,7 @@ class _PoDetailPanelState extends State<_PoDetailPanel> {
     final data = _auditData;
     final poId = po.id;
     if (poId == null || data == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
           const SnackBar(content: Text('No audit data available for this order')));
       return;
     }
@@ -813,7 +814,7 @@ class _PoDetailPanelState extends State<_PoDetailPanel> {
     );
     if (!mounted) return;
     if (!uploaded) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
           const SnackBar(content: Text('Failed to upload the Order Summary PDF')));
       return;
     }
@@ -821,7 +822,7 @@ class _PoDetailPanelState extends State<_PoDetailPanel> {
     final result = await ApiService.closeOrder(poId);
     if (!mounted) return;
     final attached = result?['odoo_attached'] == true;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(
       content: Text(attached
           ? 'Order finalized — summary attached to Odoo'
           : 'Order finalized — summary stored locally'),
@@ -1007,10 +1008,10 @@ class _PoDetailPanelState extends State<_PoDetailPanel> {
     if (!mounted) return;
     if (success) {
       widget.onDeleted();
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(content: Text('PO deleted'), backgroundColor: Colors.green));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).replaceSnackBar(
         const SnackBar(content: Text('Delete failed'), backgroundColor: Colors.red));
     }
   }
@@ -1402,7 +1403,7 @@ class _SyncOdooDialogState extends State<SyncOdooDialog> {
   Future<void> _link(int odooMoId, {int? localMoId}) async {
     await ApiService.linkOdooOrder(odooMoId, localMoId: localMoId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order linked')));
+    ScaffoldMessenger.of(context).replaceSnackBar(const SnackBar(content: Text('Order linked')));
     await _sync();
   }
 

@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../api_service.dart';
 import '../../shift_context.dart';
 import '../../dead_man_switch.dart';
+import 'package:production_app/utils/snack.dart';
 
 class ManualQualityChecksScreen extends StatefulWidget {
   final ShiftContext? shiftContext;
@@ -65,7 +66,7 @@ class _ManualQualityChecksScreenState extends State<ManualQualityChecksScreen> {
 
   void _toast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).replaceSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _load() async {

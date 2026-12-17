@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.2.2+64 — 2026-12-17 — Pop-up messages no longer pile up
+
+- Tapping a button several times (e.g. Test Connection) queued one SnackBar per tap, each ~4 s, so messages hung on screen for a long time. Every SnackBar now goes through `replaceSnackBar()` (`lib/utils/snack.dart`): it clears the queue and the current message, so only the latest one is shown. All 96 call sites switched; regression test `test/snack_test.dart`.
+
 ## 2.2.2+63 — 2026-12-17 — Dark mode for the tablet screens; Dark is the tablet default
 
 - **Tablet screens readable in dark mode:** operator screen, history, audit, manual quality checks, admin (orders, materials), machines/shifts, users, logs, server settings, About, plus the shared report widgets (detail panel, edit form, history, quality chart, quality summary, report dialog). White panels, light-grey fills, black text and deep-purple titles were hard-coded; they now come from theme-aware colours in `lib/theme/app_colors.dart` (`context.panel`, `panelMuted`, `fillDisabled`, `hairline`, `textStrong`, `textMuted`, `accent`, `tint(...)`). Light mode looks as before.
