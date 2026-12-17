@@ -22,6 +22,7 @@ import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:production_app/utils/snack.dart';
+import 'package:production_app/utils/shift_date.dart';
 
 /// Result of the "Change MO" dialog.
 class _SwitchInput {
@@ -1336,16 +1337,14 @@ class _ReportPageState extends State<ReportPage> {
         _parseTimeToDate(_selectedShift?.end ?? '') ??
         DateTime.now();
 
-    DateTime shiftDate = DateTime.now();
-    if (_crossesMidnight(startDate, endDate)) {
-      final now = DateTime.now();
-      final todayEnd = DateTime(now.year, now.month, now.day, endDate.hour,
-          endDate.minute);
-      if (now.isBefore(todayEnd)) {
-        shiftDate = now.subtract(const Duration(days: 1));
-      }
-    }
-
+    final shiftDate = shiftDateFor(
+      now: DateTime.now(),
+      startHour: startDate.hour,
+      startMinute: startDate.minute,
+      endHour: endDate.hour,
+      endMinute: endDate.minute,
+      startedAt: _activeShift?.startedAt,
+    );
     return DateFormat('yyyy-MM-dd').format(shiftDate);
   }
 
